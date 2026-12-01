@@ -1,5 +1,5 @@
-import java.io.BufferedWriter;
-import java.io.IOException;
+package httpserver;
+
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.TimeZone;
@@ -44,17 +44,5 @@ public class Utilities {
             return new long[]{0, 0};
         }
     }
-
-    public static void sendResponse(BufferedWriter out, HttpResponse response) throws IOException {
-        {
-            out.write(response.getRawResponse());
-            out.newLine();
-
-        }
-
-    }
-
-
-
 
 }

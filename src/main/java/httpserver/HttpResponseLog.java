@@ -1,3 +1,7 @@
+package httpserver;
+
+import httpserver.http.HttpResponse;
+
 import java.util.UUID;
 
 public class HttpResponseLog {
@@ -14,7 +18,7 @@ public class HttpResponseLog {
         this.clientIpAddresse = clientIpAddresse;
         this.processingTime = processingTime;
         this.httpResponse = httpResponse;
-        this.resoureceSize = httpResponse.getBody() != null ? httpResponse.getBody().length():0;
+        this.resoureceSize = httpResponse.body().length();
     }
     public HttpResponseLog(){
 

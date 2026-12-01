@@ -1,0 +1,37 @@
+package httpserver;
+
+import httpserver.http.HttpMethod;
+import httpserver.http.HttpResponse;
+import httpserver.http.HttpStatus;
+import httpserver.routing.Router;
+import httpserver.server.HttpServer;
+
+import java.io.IOException;
+
+public class Main {
+    public static void main(String[] args) {
+        Router router = new Router();
+        Handlers handlers = new Handlers();
+
+        router.addRoute(HttpMethod.POST, "/create/{filename}",
+                (request, parameters) -> handlers.createFileHandler(parameters.get("filename")));
+        router.addRoute(HttpMethod.GET, "/file/{filename}", (request, parameters) -> {
+            try {
+                return handlers.getFileHandler(request, parameters.get("filename"));
+            } catch (IOException e) {
+                return HttpResponse.builder(HttpStatus.INTERNAL_SERVER_ERROR)
+                        .text("An error occurred: " + e.getMessage())
+                        .build();
+            }
+        });
+        router.addRoute(HttpMethod.UPDATE, "/update/{filename}",
+                (request, parameters) -> handlers.updateFileHandler(request, parameters.get("filename")));
+
+        HttpServer server = new HttpServer(45321, router);
+        try {
+            server.start();
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+}

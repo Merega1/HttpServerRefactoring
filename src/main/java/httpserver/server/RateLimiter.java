@@ -1,3 +1,5 @@
+package httpserver.server;
+
 import java.util.LinkedList;
 import java.util.Queue;
 
