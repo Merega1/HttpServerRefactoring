@@ -42,14 +42,17 @@ public final class HttpServer {
     private ServerRun currentRun;
     private boolean publishingStates;
 
+    /** Creates a server that routes requests and applies the default per-IP rate limit. */
     public HttpServer(int port, Router router) {
         this(port, new RateLimitingHandler(new RoutingHandler(router), new RateLimiter(20, Duration.ofMinutes(1))));
     }
 
+    /** Creates a server with a custom handler and the default worker and queue sizes. */
     public HttpServer(int port, RequestHandler handler) {
         this(port, handler, DEFAULT_WORKERS, DEFAULT_QUEUE_CAPACITY);
     }
 
+    /** Creates a server with a custom handler, worker count, and connection queue capacity. */
     public HttpServer(int port, RequestHandler handler, int workerCount, int queueCapacity) {
         if (port < 0 || port > 65_535 || workerCount <= 0 || queueCapacity <= 0) {
             throw new IllegalArgumentException("Expected a valid port and positive worker and queue sizes");
@@ -60,6 +63,7 @@ public final class HttpServer {
         this.queueCapacity = queueCapacity;
     }
 
+    /** Binds the listening socket and starts accepting connections in the background. */
     public void start() throws IOException {
         synchronized (lifecycle) {
             if (state == State.RUNNING) {
@@ -88,6 +92,7 @@ public final class HttpServer {
         publishStates();
     }
 
+    /** Starts shutdown and returns a stage that completes once the workers have stopped. */
     public CompletionStage<Void> stop() {
         CompletionStage<Void> stopped;
         synchronized (lifecycle) {
@@ -101,14 +106,17 @@ public final class HttpServer {
         return stopped;
     }
 
+    /** Returns the current server lifecycle state. */
     public State state() {
         return state;
     }
 
+    /** Checks whether the server is accepting connections. */
     public boolean isRunning() {
         return state == State.RUNNING;
     }
 
+    /** Returns the bound port while the server is running, including an OS-assigned port. */
     public int localPort() {
         synchronized (lifecycle) {
             if (state != State.RUNNING) {
@@ -118,14 +126,17 @@ public final class HttpServer {
         }
     }
 
+    /** Registers a callback for subsequent lifecycle transitions. */
     public void addLifecycleListener(Consumer<State> listener) {
         listeners.addIfAbsent(Objects.requireNonNull(listener));
     }
 
+    /** Unregisters a lifecycle callback. */
     public void removeLifecycleListener(Consumer<State> listener) {
         listeners.remove(listener);
     }
 
+    /** Accepts sockets and submits them to workers, then finishes shutdown when the loop exits. */
     private void acceptConnections(ServerRun run) {
         try {
             while (!run.listener.isClosed()) {
@@ -149,6 +160,7 @@ public final class HttpServer {
         }
     }
 
+    /** Queues an accepted socket or closes it if the server is stopping or its queue is full. */
     private void submit(ServerRun run, Socket socket) {
         synchronized (lifecycle) {
             if (state != State.RUNNING) {
@@ -165,6 +177,7 @@ public final class HttpServer {
         }
     }
 
+    /** Runs the connection handler and removes the socket from the active run when it ends. */
     private void handleConnection(ServerRun run, Socket socket) {
         try {
             new ClientHandler(socket, handler, socket.getInetAddress().getHostAddress()).run();
@@ -175,6 +188,7 @@ public final class HttpServer {
         }
     }
 
+    /** Closes the listener and tracked sockets, then stops the worker pool. */
     private void beginShutdown(ServerRun run) {
         if (state == State.STOPPING) {
             return;
@@ -186,6 +200,7 @@ public final class HttpServer {
         run.workers.shutdownNow();
     }
 
+    /** Waits for the worker pool to terminate and restores the current thread's interrupt flag. */
     private static void awaitWorkers(ThreadPoolExecutor workers) {
         boolean interrupted = false;
         while (!workers.isTerminated()) {
@@ -200,11 +215,13 @@ public final class HttpServer {
         }
     }
 
+    /** Updates the lifecycle state and queues it for listener notification. */
     private void recordState(State next) {
         state = next;
         pendingStates.add(next);
     }
 
+    /** Delivers queued lifecycle transitions in order and logs failures from individual listeners. */
     private void publishStates() {
         synchronized (lifecycle) {
             if (publishingStates) {
@@ -231,6 +248,7 @@ public final class HttpServer {
         }
     }
 
+    /** Closes a server resource and logs any I/O failure. */
     private static void closeQuietly(Closeable resource) {
         try {
             resource.close();
@@ -245,6 +263,7 @@ public final class HttpServer {
         private final Set<Socket> connections = new HashSet<>();
         private final CompletableFuture<Void> stopped = new CompletableFuture<>();
 
+        /** Groups the listening socket and worker pool for one server run. */
         private ServerRun(ServerSocket listener, ThreadPoolExecutor workers) {
             this.listener = listener;
             this.workers = workers;

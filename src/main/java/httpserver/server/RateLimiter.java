@@ -15,10 +15,12 @@ public final class RateLimiter {
     // Insertion order tracks the time of each IP's most recent admitted request.
     private final Map<String, Deque<Long>> requestsByIp = new LinkedHashMap<>();
 
+    /** Creates a per-IP request limiter with a rolling time window. */
     public RateLimiter(int maxRequests, Duration window) {
         this(maxRequests, window, System::nanoTime);
     }
 
+    /** Creates a limiter with a supplied clock for deterministic timing. */
     RateLimiter(int maxRequests, Duration window, LongSupplier nanoTime) {
         this.windowNanos = window.toNanos();
         if (maxRequests <= 0 || windowNanos <= 0) {
@@ -28,6 +30,7 @@ public final class RateLimiter {
         this.nanoTime = Objects.requireNonNull(nanoTime);
     }
 
+    /** Admits and records a request if the IP has capacity in its current window. */
     public synchronized boolean allowRequest(String clientIpAddress) {
         Objects.requireNonNull(clientIpAddress);
         long now = nanoTime.getAsLong();
@@ -49,6 +52,7 @@ public final class RateLimiter {
         return true;
     }
 
+    /** Removes clients whose most recent admitted request has expired. */
     private void evictIdleClients(long now) {
         var clients = requestsByIp.values().iterator();
         while (clients.hasNext() && hasExpired(clients.next().getLast(), now)) {
@@ -56,6 +60,7 @@ public final class RateLimiter {
         }
     }
 
+    /** Checks whether a recorded request is at least one full window old. */
     private boolean hasExpired(long timestamp, long now) {
         return now - timestamp >= windowNanos;
     }

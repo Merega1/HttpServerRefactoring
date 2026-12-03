@@ -26,12 +26,14 @@ public class ClientHandler implements Runnable {
     private final RequestHandler handler;
     private final String clientIpAddress;
 
+    /** Binds the accepted socket, request handler, and client IP to this connection task. */
     ClientHandler(Socket clientSocket, RequestHandler handler, String clientIpAddress) {
         this.clientSocket = clientSocket;
         this.handler = handler;
         this.clientIpAddress = clientIpAddress;
     }
 
+    /** Processes requests on one socket and closes it when the exchange ends. */
     @Override
     public void run() {
         var parser = new HttpRequestParser();
@@ -72,6 +74,7 @@ public class ClientHandler implements Runnable {
         }
     }
 
+    /** Checks the Connection header values for a case-insensitive close token. */
     private static boolean requestsClose(HttpHeaders headers) {
         return headers.values("Connection").stream()
                 .flatMap(value -> Arrays.stream(value.split(",")))

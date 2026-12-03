@@ -5,10 +5,12 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
 public final class HttpResponseWriter {
+    /** Writes and flushes an HTTP/1.1 response using its existing connection headers. */
     public void write(HttpResponse response, OutputStream output) throws IOException {
         write(response, output, false);
     }
 
+    /** Writes the response, adds Content-Length for statuses that permit a body, and signals connection closure when requested. */
     public void write(HttpResponse response, OutputStream output, boolean closeConnection) throws IOException {
         HttpStatus status = response.status();
         var head = new StringBuilder("HTTP/1.1 ")
