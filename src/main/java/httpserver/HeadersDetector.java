@@ -3,10 +3,6 @@ package httpserver;
 import httpserver.http.HttpHeaders;
 
 public class HeadersDetector {
-    public boolean isPersistantConnection(HttpHeaders headers) {
-        return headers.firstValue("Connection").filter("keep-alive"::equalsIgnoreCase).isPresent();
-    }
-
     public boolean detectIfNoneMatch(HttpHeaders headers) {
         return headers.firstValue("If-None-Match").filter(value -> value.strip().length() > 1).isPresent();
     }

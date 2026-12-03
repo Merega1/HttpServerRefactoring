@@ -16,6 +16,7 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.regex.Pattern;
 import java.util.zip.GZIPInputStream;
 
@@ -38,16 +39,12 @@ class ClientHandlerTest {
         });
 
         String requestLine = "GET /file/" + file.getFileName() + " HTTP/1.1\r\nHost: localhost\r\n";
-        String requests = requestLine + "Connection: keep-alive\r\nAccept-Encoding: gzip\r\n\r\n"
-                + requestLine + "Connection: close\r\n\r\n";
+        String requests = requestLine + "Accept-Encoding: gzip\r\n\r\n"
+                + requestLine + "Connection: keep-alive, Close\r\n\r\n";
         var socket = new MemorySocket(requests);
         String clientIp = "127.0.0.1";
-        HttpServer.IP_RATE_LIMITER_MAP.put(clientIp, new RateLimiter(20, 60_000));
-        try {
-            new ClientHandler(socket, router, clientIp).run();
-        } finally {
-            HttpServer.IP_RATE_LIMITER_MAP.remove(clientIp);
-        }
+        var handler = new RateLimitingHandler(new RoutingHandler(router), new RateLimiter(20, Duration.ofMinutes(1)));
+        new ClientHandler(socket, handler, clientIp).run();
 
         byte[] wire = socket.output.toByteArray();
         String wireText = new String(wire, StandardCharsets.ISO_8859_1);
