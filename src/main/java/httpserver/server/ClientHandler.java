@@ -1,15 +1,15 @@
 package httpserver.server;
 
-import httpserver.HeadersDetector;
-import httpserver.HttpRequestLog;
-import httpserver.HttpResponseLog;
-import httpserver.LoggerService;
+import httpserver.http.HeadersDetector;
 import httpserver.http.HttpParseException;
 import httpserver.http.HttpRequest;
 import httpserver.http.HttpRequestParser;
 import httpserver.http.HttpResponse;
 import httpserver.http.HttpResponseWriter;
 import httpserver.http.HttpStatus;
+import httpserver.logging.HttpRequestLog;
+import httpserver.logging.HttpResponseLog;
+import httpserver.logging.LoggerService;
 import httpserver.routing.Router;
 
 import java.io.BufferedInputStream;
@@ -71,7 +71,8 @@ public class ClientHandler implements Runnable {
 
                 writer.write(response, output, !keepAlive);
                 long processingTime = System.currentTimeMillis() - requestArrivalTime;
-                var responseLog = new HttpResponseLog(requestLog.getRequestId(), clientIpAddress, processingTime, response);
+                var responseLog = new HttpResponseLog(requestLog.getRequestId(), clientIpAddress, processingTime,
+                        response);
                 LoggerService.logRequestAndResponse(requestLog, responseLog);
             }
         } catch (IOException e) {

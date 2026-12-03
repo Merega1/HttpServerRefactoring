@@ -1,5 +1,6 @@
 package httpserver;
 
+import httpserver.files.Handlers;
 import httpserver.http.HttpMethod;
 import httpserver.http.HttpResponse;
 import httpserver.http.HttpStatus;
