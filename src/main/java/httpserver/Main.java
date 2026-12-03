@@ -31,6 +31,9 @@ public class Main {
         HttpServer server = new HttpServer(45321, router);
         try {
             server.start();
+            Runtime.getRuntime().addShutdownHook(new Thread(
+                    () -> server.stop().toCompletableFuture().join(), "http-server-shutdown"));
+            System.out.println("Server started on port " + server.localPort());
         } catch (IOException e) {
             e.printStackTrace();
         }

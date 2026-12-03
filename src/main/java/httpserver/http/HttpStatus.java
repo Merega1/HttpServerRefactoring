@@ -18,19 +18,23 @@ public enum HttpStatus {
     private final int code;
     private final String reasonPhrase;
 
+    /** Pairs a numeric HTTP status with its reason phrase. */
     HttpStatus(int code, String reasonPhrase) {
         this.code = code;
         this.reasonPhrase = reasonPhrase;
     }
 
+    /** Returns the numeric code used in the response status line. */
     public int code() {
         return code;
     }
 
+    /** Returns the phrase written after the numeric status code. */
     public String reasonPhrase() {
         return reasonPhrase;
     }
 
+    /** Checks whether this supported status permits a response body. */
     boolean allowsBody() {
         return this != NOT_MODIFIED;
     }

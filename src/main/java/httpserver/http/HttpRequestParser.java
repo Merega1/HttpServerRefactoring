@@ -14,10 +14,12 @@ public final class HttpRequestParser {
 
     private final int maxBodyBytes;
 
+    /** Creates a parser with the default 16 MiB request body limit. */
     public HttpRequestParser() {
         this(DEFAULT_MAX_BODY_BYTES);
     }
 
+    /** Creates a parser with a custom nonnegative body size limit in bytes. */
     public HttpRequestParser(int maxBodyBytes) {
         if (maxBodyBytes < 0) {
             throw new IllegalArgumentException("Body limit must be nonnegative");
@@ -25,6 +27,7 @@ public final class HttpRequestParser {
         this.maxBodyBytes = maxBodyBytes;
     }
 
+    /** Reads one HTTP/1.1 request and returns empty if the stream ends before a request begins. */
     public Optional<HttpRequest> parse(InputStream input) throws IOException {
         String requestLine = readLine(input);
         if (requestLine == null) {
@@ -51,6 +54,7 @@ public final class HttpRequestParser {
         return Optional.of(new HttpRequest(method, parts[1], parts[2], headers, body));
     }
 
+    /** Reads and validates header fields up to the blank line and requires one nonempty Host field. */
     private static HttpHeaders readHeaders(InputStream input) throws IOException {
         var builder = HttpHeaders.builder();
         int size = 0;
@@ -82,6 +86,7 @@ public final class HttpRequestParser {
         return headers;
     }
 
+    /** Reads the declared body bytes, or returns an empty body when no length is supplied. */
     private HttpBody readBody(InputStream input, HttpHeaders headers) throws IOException {
         List<String> lengths = headers.values("Content-Length");
         if (headers.firstValue("Transfer-Encoding").isPresent()) {
@@ -117,6 +122,7 @@ public final class HttpRequestParser {
         return bytes.length == 0 ? HttpBody.empty() : HttpBody.of(bytes);
     }
 
+    /** Reads one size-limited CRLF-terminated line and returns null at a clean end of stream. */
     private static String readLine(InputStream input) throws IOException {
         var bytes = new ByteArrayOutputStream();
         int next;
@@ -138,10 +144,12 @@ public final class HttpRequestParser {
         return null;
     }
 
+    /** Creates a parse exception that maps to a 400 response. */
     private static HttpParseException badRequest(String message) {
         return new HttpParseException(HttpStatus.BAD_REQUEST, message);
     }
 
+    /** Creates a parse exception that maps to a 413 response. */
     private static HttpParseException tooLarge() {
         return new HttpParseException(HttpStatus.CONTENT_TOO_LARGE, "Request body is too large");
     }
