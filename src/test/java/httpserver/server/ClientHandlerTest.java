@@ -1,6 +1,6 @@
 package httpserver.server;
 
-import httpserver.Handlers;
+import httpserver.files.Handlers;
 import httpserver.http.HttpMethod;
 import httpserver.routing.Router;
 import org.junit.jupiter.api.Test;
@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ClientHandlerTest {
     @Test
     void gzipResponseKeepsItsBytesAndConnectionCanCarryAnotherRequest(@TempDir Path directory) throws IOException {
-        byte[] contents = {1, 0, (byte) 0xff, 10};
+        byte[] contents = { 1, 0, (byte) 0xff, 10 };
         Path file = Files.write(directory.resolve("sample.bin"), contents);
         var router = new Router();
         var handlers = new Handlers();
@@ -62,7 +62,8 @@ class ClientHandlerTest {
         String secondHeader = wireText.substring(firstBody + gzipLength, secondBody);
         assertTrue(secondHeader.startsWith("HTTP/1.1 200 OK\r\n"));
         assertTrue(secondHeader.contains("Connection: close\r\n"));
-        assertArrayEquals(contents, new ByteArrayInputStream(wire, secondBody, wire.length - secondBody).readAllBytes());
+        assertArrayEquals(contents,
+                new ByteArrayInputStream(wire, secondBody, wire.length - secondBody).readAllBytes());
         assertTrue(socket.closed);
     }
 
@@ -86,7 +87,8 @@ class ClientHandlerTest {
         }
 
         @Override
-        public void setSoTimeout(int timeout) {}
+        public void setSoTimeout(int timeout) {
+        }
 
         @Override
         public void close() {
