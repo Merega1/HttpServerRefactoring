@@ -14,6 +14,11 @@ public class LoggerService {
     private static final Logger logger = LogManager.getLogger(LoggerService.class);
     private static final Gson gson = new GsonBuilder().setPrettyPrinting().create();
 
+    /** Initializes the logging provider before worker threads can be interrupted at shutdown. */
+    public static void initialize() {
+        logger.isInfoEnabled();
+    }
+
     public static void logRequestAndResponse(HttpRequestLog requestLog, HttpResponseLog responseLog) {
         Map<String, Object> logEntry = new HashMap<>();
         logEntry.put("request", Map.of(

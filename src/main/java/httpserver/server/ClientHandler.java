@@ -70,7 +70,10 @@ public class ClientHandler implements Runnable {
                 LoggerService.logRequestAndResponse(requestLog, responseLog);
             }
         } catch (IOException e) {
-            System.out.println("Error: " + e.getMessage());
+            if (!(e instanceof java.net.SocketException && "Socket closed".equalsIgnoreCase(e.getMessage()))) {
+                System.getLogger(ClientHandler.class.getName())
+                        .log(System.Logger.Level.WARNING, "Client connection failed", e);
+            }
         }
     }
 

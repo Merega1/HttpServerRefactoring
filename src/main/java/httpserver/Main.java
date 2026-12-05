@@ -11,8 +11,22 @@ import java.io.IOException;
 
 public class Main {
     public static void main(String[] args) {
+        Router router = createRouter(new Handlers());
+
+        HttpServer server = new HttpServer(45321, router);
+        try {
+            server.start();
+            Runtime.getRuntime().addShutdownHook(new Thread(
+                    () -> server.stop().toCompletableFuture().join(), "http-server-shutdown"));
+            System.out.println("Server started on port " + server.localPort());
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+
+    /** Registers the same file routes for the command line and desktop server. */
+    public static Router createRouter(Handlers handlers) {
         Router router = new Router();
-        Handlers handlers = new Handlers();
 
         router.addRoute(HttpMethod.POST, "/create/{filename}",
                 (request, parameters) -> handlers.createFileHandler(parameters.get("filename")));
@@ -28,14 +42,6 @@ public class Main {
         router.addRoute(HttpMethod.UPDATE, "/update/{filename}",
                 (request, parameters) -> handlers.updateFileHandler(request, parameters.get("filename")));
 
-        HttpServer server = new HttpServer(45321, router);
-        try {
-            server.start();
-            Runtime.getRuntime().addShutdownHook(new Thread(
-                    () -> server.stop().toCompletableFuture().join(), "http-server-shutdown"));
-            System.out.println("Server started on port " + server.localPort());
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
+        return router;
     }
 }
