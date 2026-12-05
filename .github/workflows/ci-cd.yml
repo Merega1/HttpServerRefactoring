@@ -7,11 +7,11 @@ on:
     branches: [ main, master ]
 
 permissions:
-  contents: write # Required for creating GitHub Releases on push to main
+  contents: write
 
 jobs:
   build-and-test:
-    name: Build, Test & Verify
+    name: Build, Test & Package
     runs-on: ubuntu-latest
 
     steps:
@@ -23,26 +23,54 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
-          cache: 'maven'
 
-      - name: Build and run tests
-        run: mvn -B verify
+      - name: Detect build tool, build, test, and package
+        run: |
+          mkdir -p dist
+
+          if [ -f "pom.xml" ]; then
+            echo "Maven project detected"
+            mvn -B verify
+            cp target/*.jar dist/ 2>/dev/null || true
+
+          elif [ -f "build.gradle" ] || [ -f "build.gradle.kts" ]; then
+            echo "Gradle project detected"
+            chmod +x gradlew 2>/dev/null || true
+            if [ -f "./gradlew" ]; then
+              ./gradlew build
+            else
+              gradle build
+            fi
+            cp build/libs/*.jar dist/ 2>/dev/null || true
+
+          else
+            echo "Plain Java project detected"
+            mkdir -p out
+            find . -name "*.java" > sources.txt
+            javac --release 17 -d out @sources.txt
+            jar --create --file dist/http-server.jar -C out .
+          fi
+
+      - name: Verify packaged JAR exists
+        run: ls -lh dist/*.jar
 
       - name: Upload test reports on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: surefire-reports
-          path: target/surefire-reports/
+          name: test-reports
+          path: |
+            target/surefire-reports/
+            build/reports/tests/
 
       - name: Upload packaged JAR
         uses: actions/upload-artifact@v4
         with:
           name: http-server-jar
-          path: target/*.jar
+          path: dist/*.jar
 
   release:
-    name: Package & Publish Release
+    name: Publish GitHub Release
     needs: build-and-test
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
     runs-on: ubuntu-latest
