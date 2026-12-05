@@ -9,13 +9,15 @@ import java.net.Socket;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -35,12 +37,14 @@ public final class HttpServer {
     private final int workerCount;
     private final int queueCapacity;
     private final Object lifecycle = new Object();
-    private final CopyOnWriteArrayList<Consumer<State>> listeners = new CopyOnWriteArrayList<>();
-    private final Queue<State> pendingStates = new ArrayDeque<>();
+    // Each listener stores the last transition recorded before it registered.
+    private final Map<Consumer<State>, Long> listeners = new LinkedHashMap<>();
+    private final Queue<Transition> pendingTransitions = new ArrayDeque<>();
 
     private volatile State state = State.STOPPED;
     private ServerRun currentRun;
     private boolean publishingStates;
+    private long transitionNumber;
 
     /** Creates a server that routes requests and applies the default per-IP rate limit. */
     public HttpServer(int port, Router router) {
@@ -128,12 +132,16 @@ public final class HttpServer {
 
     /** Registers a callback for subsequent lifecycle transitions. */
     public void addLifecycleListener(Consumer<State> listener) {
-        listeners.addIfAbsent(Objects.requireNonNull(listener));
+        synchronized (lifecycle) {
+            listeners.putIfAbsent(Objects.requireNonNull(listener), transitionNumber);
+        }
     }
 
     /** Unregisters a lifecycle callback. */
     public void removeLifecycleListener(Consumer<State> listener) {
-        listeners.remove(listener);
+        synchronized (lifecycle) {
+            listeners.remove(listener);
+        }
     }
 
     /** Accepts sockets and submits them to workers, then finishes shutdown when the loop exits. */
@@ -218,7 +226,7 @@ public final class HttpServer {
     /** Updates the lifecycle state and queues it for listener notification. */
     private void recordState(State next) {
         state = next;
-        pendingStates.add(next);
+        pendingTransitions.add(new Transition(next, ++transitionNumber));
     }
 
     /** Delivers queued lifecycle transitions in order and logs failures from individual listeners. */
@@ -230,17 +238,22 @@ public final class HttpServer {
             publishingStates = true;
         }
         while (true) {
-            State next;
+            Transition next;
+            List<Consumer<State>> recipients;
             synchronized (lifecycle) {
-                next = pendingStates.poll();
+                next = pendingTransitions.poll();
                 if (next == null) {
                     publishingStates = false;
                     return;
                 }
+                recipients = listeners.entrySet().stream()
+                        .filter(entry -> entry.getValue() < next.number())
+                        .map(Map.Entry::getKey)
+                        .toList();
             }
-            for (Consumer<State> listener : listeners) {
+            for (Consumer<State> listener : recipients) {
                 try {
-                    listener.accept(next);
+                    listener.accept(next.state());
                 } catch (RuntimeException e) {
                     LOGGER.log(System.Logger.Level.WARNING, "Lifecycle listener failed", e);
                 }
@@ -256,6 +269,8 @@ public final class HttpServer {
             LOGGER.log(System.Logger.Level.WARNING, "Could not close server resource", e);
         }
     }
+
+    private record Transition(State state, long number) {}
 
     private static final class ServerRun {
         private final ServerSocket listener;

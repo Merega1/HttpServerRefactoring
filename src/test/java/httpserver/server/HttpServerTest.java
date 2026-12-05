@@ -13,9 +13,12 @@ import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -43,6 +46,46 @@ class HttpServerTest {
                 assertEquals(HttpServer.State.STOPPED, transitions.poll(5, TimeUnit.SECONDS));
                 assertTrue(transitions.isEmpty());
             }
+        } finally {
+            stop(server);
+        }
+    }
+
+    @Test
+    void listenerChangesApplyToAnUndeliveredShutdownTransition() throws Exception {
+        var server = new HttpServer(0, (request, ip) -> HttpResponse.builder(HttpStatus.OK).build());
+        var removedSawStopping = new AtomicBoolean();
+        var addedTransitions = new LinkedBlockingQueue<HttpServer.State>();
+        var firstRun = new AtomicBoolean(true);
+        var stoppedDispatched = new CountDownLatch(1);
+        Consumer<HttpServer.State> removed = state -> {
+            if (state == HttpServer.State.STOPPING) {
+                removedSawStopping.set(true);
+            }
+        };
+        server.addLifecycleListener(removed);
+        server.addLifecycleListener(state -> {
+            if (state == HttpServer.State.RUNNING && firstRun.getAndSet(false)) {
+                server.stop();
+                server.removeLifecycleListener(removed);
+                server.addLifecycleListener(next -> {
+                    if (next != HttpServer.State.STOPPED) {
+                        addedTransitions.add(next);
+                    }
+                });
+            } else if (state == HttpServer.State.STOPPED) {
+                stoppedDispatched.countDown();
+            }
+        });
+
+        try {
+            server.start();
+            assertTrue(stoppedDispatched.await(5, TimeUnit.SECONDS));
+            assertFalse(removedSawStopping.get(), "Removed listener received the queued STOPPING transition");
+            assertTrue(addedTransitions.isEmpty(), "New listener received a transition from before registration");
+
+            server.start();
+            assertEquals(HttpServer.State.RUNNING, addedTransitions.poll(5, TimeUnit.SECONDS));
         } finally {
             stop(server);
         }

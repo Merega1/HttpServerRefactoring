@@ -1,12 +1,11 @@
 package httpserver.server;
 
-import httpserver.http.HeadersDetector;
+import httpserver.http.HttpHeaders;
 import httpserver.http.HttpParseException;
 import httpserver.http.HttpRequest;
 import httpserver.http.HttpRequestParser;
 import httpserver.http.HttpResponse;
 import httpserver.http.HttpResponseWriter;
-import httpserver.http.HttpStatus;
 import httpserver.logging.HttpRequestLog;
 import httpserver.logging.HttpResponseLog;
 import httpserver.logging.LoggerService;
@@ -16,25 +15,29 @@ import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.IOException;
 import java.net.Socket;
+import java.util.Arrays;
 import java.util.Optional;
 
 public class ClientHandler implements Runnable {
     private final Socket clientSocket;
-    private final Router router;
+    private final RequestHandler handler;
     private final String clientIpAddress;
 
-    ClientHandler(Socket clientSocket, Router router, String clientIpAddress) {
+    ClientHandler(Socket clientSocket, RequestHandler handler, String clientIpAddress) {
         this.clientSocket = clientSocket;
-        this.router = router;
+        this.handler = handler;
         this.clientIpAddress = clientIpAddress;
+    }
+
+    /** Keeps direct router-based callers working through the shared request-handler API. */
+    ClientHandler(Socket clientSocket, Router router, String clientIpAddress) {
+        this(clientSocket, new RoutingHandler(router), clientIpAddress);
     }
 
     @Override
     public void run() {
         var parser = new HttpRequestParser();
         var writer = new HttpResponseWriter();
-        var detector = new HeadersDetector();
-        RateLimiter rateLimiter = HttpServer.IP_RATE_LIMITER_MAP.get(clientIpAddress);
 
         try (Socket socket = clientSocket) {
             socket.setSoTimeout(60_000);
@@ -57,17 +60,8 @@ public class ClientHandler implements Runnable {
                 HttpRequest request = parsed.orElseThrow();
                 long requestArrivalTime = System.currentTimeMillis();
                 var requestLog = new HttpRequestLog(request, clientIpAddress, requestArrivalTime);
-                HttpResponse response;
-                if (rateLimiter.allowRequest(requestArrivalTime)) {
-                    response = router.match(request)
-                            .map(route -> route.handle(request))
-                            .orElseGet(() -> HttpResponse.builder(HttpStatus.NOT_FOUND).build());
-                    keepAlive = detector.isPersistantConnection(request.headers())
-                            && response.headers().values("Connection").stream().noneMatch("close"::equalsIgnoreCase);
-                } else {
-                    response = HttpResponse.builder(HttpStatus.TOO_MANY_REQUESTS).text("Too Many Requests").build();
-                    keepAlive = false;
-                }
+                HttpResponse response = handler.handle(request, clientIpAddress);
+                keepAlive = !requestsClose(request.headers()) && !requestsClose(response.headers());
 
                 writer.write(response, output, !keepAlive);
                 long processingTime = System.currentTimeMillis() - requestArrivalTime;
@@ -78,5 +72,13 @@ public class ClientHandler implements Runnable {
         } catch (IOException e) {
             System.out.println("Error: " + e.getMessage());
         }
+    }
+
+    /** A comma-separated Connection field can request closure in either message. */
+    private static boolean requestsClose(HttpHeaders headers) {
+        return headers.values("Connection").stream()
+                .flatMap(value -> Arrays.stream(value.split(",")))
+                .map(String::strip)
+                .anyMatch("close"::equalsIgnoreCase);
     }
 }
