@@ -11,7 +11,6 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static httpserver.ui.ViewComponents.label;
@@ -19,7 +18,7 @@ import static httpserver.ui.ViewComponents.label;
 /** Browses the saved serving folder without loading directory contents on the UI thread. */
 final class FilesView extends VBox {
     private final WorkbenchController controller;
-    private final ListView<Path> entries = new ListView<>();
+    private final ListView<WorkbenchController.DirectoryEntry> entries = new ListView<>();
     private final Label location = label("", "protocol");
     private final Label feedback = label("", "muted");
     private Path current;
@@ -41,7 +40,7 @@ final class FilesView extends VBox {
         refresh.setOnAction(event -> navigate(current));
         location.setWrapText(true);
         HBox.setHgrow(location, Priority.ALWAYS);
-        var toolbar = new HBox(10, up, refresh, location);
+        var toolbar = new HBox(8, up, refresh, location);
         toolbar.setAlignment(Pos.CENTER_LEFT);
         toolbar.getStyleClass().add("section-card");
 
@@ -49,17 +48,17 @@ final class FilesView extends VBox {
         entries.getStyleClass().add("file-list");
         entries.setPlaceholder(label("This folder is empty.", "muted"));
         entries.setCellFactory(list -> new ListCell<>() {
-            @Override protected void updateItem(Path path, boolean empty) {
-                super.updateItem(path, empty);
-                setText(empty || path == null ? null
-                        : (Files.isDirectory(path) ? "▸  " : "•  ") + path.getFileName());
+            @Override protected void updateItem(WorkbenchController.DirectoryEntry entry, boolean empty) {
+                super.updateItem(entry, empty);
+                setText(empty || entry == null ? null
+                        : (entry.directory() ? "\u25b8  " : "    ") + entry.path().getFileName());
             }
         });
         entries.setOnMouseClicked(event -> {
-            Path selected = entries.getSelectionModel().getSelectedItem();
+            var selected = entries.getSelectionModel().getSelectedItem();
             if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2
-                    && selected != null && Files.isDirectory(selected)) {
-                navigate(selected);
+                    && selected != null && selected.directory()) {
+                navigate(selected.path());
             }
         });
         VBox.setVgrow(entries, Priority.ALWAYS);

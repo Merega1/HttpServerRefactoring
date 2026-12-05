@@ -35,7 +35,7 @@ final class WorkbenchView extends BorderPane {
     }
 
     private VBox sidebar() {
-        var sidebar = new VBox(5);
+        var sidebar = new VBox(4);
         populateNavigation(sidebar, sidebarButtons, "nav-");
         sidebar.setId("sidebar-navigation");
         sidebar.getStyleClass().add("sidebar");

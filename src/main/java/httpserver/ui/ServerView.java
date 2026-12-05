@@ -21,8 +21,6 @@ import javafx.scene.layout.VBox;
 import javafx.stage.DirectoryChooser;
 import javafx.beans.binding.Bindings;
 
-import java.nio.file.Files;
-
 import static httpserver.ui.ViewComponents.endpointLabel;
 import static httpserver.ui.ViewComponents.horizontalSpacer;
 import static httpserver.ui.ViewComponents.label;
@@ -116,7 +114,7 @@ final class ServerView extends ScrollPane {
         title.setWrapText(true);
         var number = label(value, "metric-value");
         number.getStyleClass().add("protocol");
-        var card = new VBox(7, title, number);
+        var card = new VBox(8, title, number);
         card.getStyleClass().add("metric-card");
         return card;
     }
@@ -145,7 +143,7 @@ final class ServerView extends ScrollPane {
     }
 
     private VBox trafficPanel() {
-        var heading = new HBox(10, label("Request rate", "section-title"),
+        var heading = new HBox(8, label("Request rate", "section-title"),
                 horizontalSpacer(), label("Last 60 seconds", "muted"));
         heading.setAlignment(Pos.CENTER_LEFT);
 
@@ -204,14 +202,22 @@ final class ServerView extends ScrollPane {
         browse.setOnAction(event -> {
             var chooser = new DirectoryChooser();
             chooser.setTitle("Choose the serving folder");
-            if (Files.isDirectory(saved.folder())) chooser.setInitialDirectory(saved.folder().toFile());
             var selected = chooser.showDialog(getScene().getWindow());
             if (selected != null) {
                 root.setText(selected.getAbsolutePath());
             }
         });
         HBox.setHgrow(root, Priority.ALWAYS);
-        var folder = new VBox(6, rootLabel, new HBox(8, root, browse));
+        var folder = new VBox(8, rootLabel, new HBox(8, root, browse));
+        numbers.disableProperty().bind(controller.busyProperty());
+        folder.disableProperty().bind(controller.busyProperty());
+        controller.settingsProperty().addListener((property, previous, current) -> {
+            port.setText(Integer.toString(current.port()));
+            workers.setText(Integer.toString(current.workers()));
+            queue.setText(Integer.toString(current.queueCapacity()));
+            limit.setText(Integer.toString(current.requestsPerMinute()));
+            root.setText(current.folder().toString());
+        });
 
         var save = new Button("Save for next start");
         save.setId("save-settings");
@@ -233,7 +239,7 @@ final class ServerView extends ScrollPane {
         notice.setWrapText(true);
         notice.textProperty().bind(controller.noticeProperty());
 
-        var configuration = new VBox(17, label("Configuration", "section-title"), numbers, folder, save, notice);
+        var configuration = new VBox(16, label("Configuration", "section-title"), numbers, folder, save, notice);
         configuration.getStyleClass().addAll("section-card", "configuration-panel");
         return configuration;
     }
@@ -256,7 +262,7 @@ final class ServerView extends ScrollPane {
 
     /** Places configuration below the overview when the available width is narrow. */
     private static final class ResponsiveDashboard extends Pane {
-        private static final double GAP = 18;
+        private static final double GAP = 16;
 
         private final VBox overview;
         private final VBox configuration;
@@ -316,7 +322,7 @@ final class ServerView extends ScrollPane {
 
     /** Measures the rows for the available width before positioning the cards. */
     private static final class MetricCards extends Pane {
-        private static final double GAP = 10;
+        private static final double GAP = 12;
         private static final double CARD_HEIGHT = 92;
         private static final double WIDE_WIDTH = 650;
 

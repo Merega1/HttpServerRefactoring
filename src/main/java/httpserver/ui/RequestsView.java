@@ -29,6 +29,7 @@ import static httpserver.ui.ViewComponents.label;
 
 /** Sends HTTP requests to the configured server and inspects actual responses. */
 final class RequestsView extends VBox {
+    private static final int RESPONSE_PREVIEW_CHARS = 64 * 1024;
     private final WorkbenchController controller;
     private final SimpleBooleanProperty sending = new SimpleBooleanProperty(false);
     private final VBox headerRows = new VBox(8);
@@ -39,6 +40,7 @@ final class RequestsView extends VBox {
     private final Label time = label("—", "protocol");
     private final Label size = label("—", "protocol");
     private final Label feedback = label("", "muted");
+    private String fullResponseBody = "";
 
     RequestsView(WorkbenchController controller) {
         this.controller = controller;
@@ -82,7 +84,7 @@ final class RequestsView extends VBox {
         var send = new Button("Send");
         send.setId("send-request");
         send.getStyleClass().add("primary-button");
-        send.disableProperty().bind(sending);
+        send.disableProperty().bind(sending.or(controller.busyProperty()));
         send.setOnAction(event -> {
             var headers = new ArrayList<WorkbenchHttpClient.Header>();
             for (var child : headerRows.getChildren()) {
@@ -97,22 +99,28 @@ final class RequestsView extends VBox {
                 status.setText(response.status() + " " + response.reason());
                 time.setText(response.elapsedMillis() + " ms");
                 size.setText(response.bodyBytes() + " B");
-                responseBody.setText(response.body());
+                fullResponseBody = response.body();
+                boolean truncated = fullResponseBody.length() > RESPONSE_PREVIEW_CHARS;
+                responseBody.setText(truncated ? fullResponseBody.substring(0, RESPONSE_PREVIEW_CHARS)
+                        : fullResponseBody);
                 showResponseHeaders(response.headers());
-                feedback.setText("Response received.");
+                feedback.setText(truncated
+                        ? "Response received. Showing the first 65,536 characters; Copy body copies the full response."
+                        : "Response received.");
                 sending.set(false);
             }, error -> {
                 status.setText("Request failed");
                 time.setText("—");
                 size.setText("—");
                 responseBody.clear();
+                fullResponseBody = "";
                 showResponseHeaders(java.util.List.of());
                 feedback.setText(error);
                 sending.set(false);
             });
         });
 
-        var bar = new HBox(9, method, path, send);
+        var bar = new HBox(8, method, path, send);
         bar.getStyleClass().add("request-bar");
         bar.setAlignment(Pos.CENTER_LEFT);
         return bar;
@@ -129,7 +137,7 @@ final class RequestsView extends VBox {
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         VBox.setVgrow(tabs, Priority.ALWAYS);
 
-        var pane = new VBox(10, label("Request", "section-title"), tabs);
+        var pane = new VBox(12, label("Request", "section-title"), tabs);
         pane.getStyleClass().add("section-card");
         pane.setMinWidth(275);
         return pane;
@@ -159,7 +167,7 @@ final class RequestsView extends VBox {
         remove.setAccessibleText("Remove header");
         remove.setTooltip(new Tooltip("Remove header"));
 
-        var row = new HBox(7, nameField, valueField, remove);
+        var row = new HBox(8, nameField, valueField, remove);
         row.setAlignment(Pos.CENTER_LEFT);
         remove.setOnAction(event -> rows.getChildren().remove(row));
         rows.getChildren().add(row);
@@ -178,7 +186,7 @@ final class RequestsView extends VBox {
     }
 
     private VBox responseInspector() {
-        var details = new HBox(13, status, time, size);
+        var details = new HBox(12, status, time, size);
         details.setAlignment(Pos.CENTER_LEFT);
 
         var tabs = new TabPane(new Tab("Body", responseBody()), new Tab("Headers", responseHeaders()));
@@ -186,7 +194,7 @@ final class RequestsView extends VBox {
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         VBox.setVgrow(tabs, Priority.ALWAYS);
 
-        var pane = new VBox(10, label("Response", "section-title"), details, tabs);
+        var pane = new VBox(12, label("Response", "section-title"), details, tabs);
         pane.getStyleClass().add("section-card");
         pane.setMinWidth(300);
         return pane;
@@ -195,14 +203,14 @@ final class RequestsView extends VBox {
     private VBox responseBody() {
         responseBody.setAccessibleText("Response body");
         responseBody.setEditable(false);
-        responseBody.setWrapText(true);
+        responseBody.setWrapText(false);
         responseBody.getStyleClass().addAll("protocol", "response-body");
         VBox.setVgrow(responseBody, Priority.ALWAYS);
 
         var copy = new Button("Copy body");
         copy.setOnAction(event -> {
             var text = new ClipboardContent();
-            text.putString(responseBody.getText());
+            text.putString(fullResponseBody);
             Clipboard.getSystemClipboard().setContent(text);
         });
         var actions = new HBox(copy);
@@ -212,7 +220,7 @@ final class RequestsView extends VBox {
 
     private GridPane responseHeaders() {
         responseHeaderGrid.setHgap(16);
-        responseHeaderGrid.setVgap(9);
+        responseHeaderGrid.setVgap(8);
         showResponseHeaders(java.util.List.of());
         return responseHeaderGrid;
     }

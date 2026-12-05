@@ -37,6 +37,8 @@ import java.util.Deque;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.function.Consumer;
 
 /** Coordinates the live server and IO operations shared by all workbench pages. */
@@ -47,6 +49,8 @@ final class WorkbenchController implements AutoCloseable {
         Thread thread = new Thread(task, "http-workbench-io");
         return thread;
     });
+    private final ExecutorService network = Executors.newSingleThreadExecutor(task ->
+            new Thread(task, "http-workbench-http"));
     private final ObjectProperty<WorkbenchSettings> settings;
     private final ObjectProperty<HttpServer.Metrics> metrics;
     private final ObjectProperty<Path> activeFolder;
@@ -68,23 +72,34 @@ final class WorkbenchController implements AutoCloseable {
 
     WorkbenchController(WorkbenchSettingsStore store) {
         this.store = store;
-        WorkbenchSettings loaded;
-        try {
-            loaded = store.load();
-        } catch (IOException error) {
-            loaded = WorkbenchSettings.defaults();
-            notice.set("Settings could not be loaded: " + message(error));
-        }
-        settings = new SimpleObjectProperty<>(loaded);
-        activeFolder = new SimpleObjectProperty<>(loaded.folder());
-        metrics = new SimpleObjectProperty<>(stoppedMetrics(loaded));
+        WorkbenchSettings defaults = WorkbenchSettings.defaults();
+        settings = new SimpleObjectProperty<>(defaults);
+        activeFolder = new SimpleObjectProperty<>(defaults.folder());
+        metrics = new SimpleObjectProperty<>(stoppedMetrics(defaults));
+        busy.set(true);
+        notice.set("Loading settings...");
         io.execute(() -> {
+            WorkbenchSettings loaded = defaults;
+            List<String> history = List.of();
+            String errorMessage = "";
             try {
-                List<String> history = store.recentEvents();
-                Platform.runLater(() -> events.addAll(history));
+                loaded = store.load();
+                history = store.recentEvents();
             } catch (IOException error) {
-                Platform.runLater(() -> notice.set("Logs could not be loaded: " + message(error)));
+                errorMessage = "Could not load preferences/history: " + message(error);
             }
+            WorkbenchSettings saved = loaded;
+            List<String> recent = history;
+            String problem = errorMessage;
+            Platform.runLater(() -> {
+                if (closed) return;
+                settings.set(saved);
+                activeFolder.set(saved.folder());
+                metrics.set(stoppedMetrics(saved));
+                events.setAll(recent);
+                notice.set(problem);
+                busy.set(false);
+            });
         });
         sampler = new Timeline(new KeyFrame(Duration.seconds(1), event -> sample()));
         sampler.setCycleCount(Timeline.INDEFINITE);
@@ -158,7 +173,6 @@ final class WorkbenchController implements AutoCloseable {
                 }
                 Platform.runLater(() -> {
                     if (closed) {
-                        running.stop();
                         return;
                     }
                     server = running;
@@ -208,18 +222,23 @@ final class WorkbenchController implements AutoCloseable {
               Consumer<WorkbenchHttpClient.Result> success, Consumer<String> failure) {
         if (closed) return;
         String address = endpoint();
-        io.execute(() -> {
+        CompletableFuture.supplyAsync(() -> {
             try {
-                var response = WorkbenchHttpClient.send(address, method, target, headers, body);
-                Platform.runLater(() -> success.accept(response));
+                return WorkbenchHttpClient.send(address, method, target, headers, body);
             } catch (Exception error) {
-                Platform.runLater(() -> failure.accept(message(error)));
+                throw new CompletionException(error);
             }
-        });
+        }, network).whenComplete((response, error) -> Platform.runLater(() -> {
+            if (closed) return;
+            if (error == null) success.accept(response);
+            else failure.accept(message(error.getCause() == null ? error : error.getCause()));
+        }));
     }
 
-    /** Lists a directory within the saved serving folder on a background thread. */
-    void list(Path selected, Consumer<List<Path>> success, Consumer<String> failure) {
+    record DirectoryEntry(Path path, boolean directory) {}
+
+    /** Reads names and file metadata once in the background, before the cells render. */
+    void list(Path selected, Consumer<List<DirectoryEntry>> success, Consumer<String> failure) {
         if (closed) return;
         Path root = activeFolder.get();
         io.execute(() -> {
@@ -229,10 +248,12 @@ final class WorkbenchController implements AutoCloseable {
                 if (!safeFolder.startsWith(safeRoot) || !Files.isDirectory(safeFolder)) {
                     throw new IOException("Choose a folder inside " + root);
                 }
-                List<Path> children;
+                List<DirectoryEntry> children;
                 try (var stream = Files.list(safeFolder)) {
-                    children = stream.sorted(Comparator.comparing((Path path) -> !Files.isDirectory(path))
-                            .thenComparing(path -> path.getFileName().toString().toLowerCase())).toList();
+                    children = stream.map(path -> new DirectoryEntry(path, Files.isDirectory(path)))
+                            .sorted(Comparator.comparing((DirectoryEntry entry) -> !entry.directory())
+                                    .thenComparing(entry -> entry.path().getFileName().toString(),
+                                            String.CASE_INSENSITIVE_ORDER)).toList();
                 }
                 Platform.runLater(() -> success.accept(children));
             } catch (IOException error) {
@@ -310,9 +331,13 @@ final class WorkbenchController implements AutoCloseable {
         if (closed) return;
         closed = true;
         sampler.stop();
-        if (startingServer != null) startingServer.stop();
-        if (server != null) server.stop();
+        HttpServer running = server;
         flushEvents();
+        io.execute(() -> {
+            if (startingServer != null) startingServer.stop().toCompletableFuture().join();
+            if (running != null) running.stop().toCompletableFuture().join();
+        });
+        network.shutdown();
         io.shutdown();
     }
 }
