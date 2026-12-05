@@ -84,6 +84,16 @@
                             </includes>
                         </configuration>
                     </plugin>
+                    <plugin>
+                        <groupId>org.openjfx</groupId>
+                        <artifactId>javafx-maven-plugin</artifactId>
+                        <configuration>
+                            <options>
+                                <!-- Hardware rendering stalled during rapid window resizes. -->
+                                <option>-Dprism.order=sw</option>
+                            </options>
+                        </configuration>
+                    </plugin>
                 </plugins>
             </build>
         </profile>

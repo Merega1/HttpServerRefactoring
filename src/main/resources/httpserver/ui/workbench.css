@@ -62,6 +62,30 @@
     -fx-border-color: -wb-olive;
 }
 
+.compact-navigation {
+    -fx-alignment: center-left;
+    -fx-background-color: -wb-sidebar;
+    -fx-border-color: transparent transparent -wb-rule transparent;
+    -fx-padding: 6px 14px;
+}
+
+.compact-navigation .nav-button {
+    -fx-alignment: center;
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
+    -fx-border-width: 1px 1px 2px 1px;
+    -fx-padding: 7px 10px;
+}
+
+.compact-navigation .nav-button:selected {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent transparent -wb-olive transparent;
+}
+
+.compact-navigation .nav-button:focused {
+    -fx-border-color: -wb-olive;
+}
+
 .page {
     -fx-padding: 28px;
 }
@@ -214,4 +238,69 @@
 .axis {
     -fx-tick-label-fill: -wb-muted;
     -fx-tick-label-font-size: 11px;
+}
+
+.request-bar {
+    -fx-background-color: -wb-sidebar;
+    -fx-background-radius: 8px;
+    -fx-border-color: -wb-rule;
+    -fx-border-radius: 8px;
+    -fx-padding: 11px;
+}
+
+.workspace-split {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
+.workspace-split > .split-pane-divider {
+    -fx-background-color: -wb-paper;
+    -fx-border-color: transparent -wb-rule transparent -wb-rule;
+    -fx-background-insets: 0;
+    -fx-padding: 0 5px;
+}
+
+.headers-scroll, .headers-scroll > .viewport {
+    -fx-padding: 0;
+    -fx-background-color: -wb-surface;
+    -fx-background-insets: 0;
+}
+
+.tab-pane > .tab-header-area {
+    -fx-padding: 0;
+}
+
+.tab-pane .tab-header-background {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent transparent -wb-rule transparent;
+}
+
+.tab-pane .tab {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 5px 9px;
+}
+
+.tab-pane .tab:selected {
+    -fx-border-color: transparent transparent -wb-olive transparent;
+    -fx-border-width: 0 0 2px 0;
+}
+
+.tab-pane .tab:selected .tab-label {
+    -fx-text-fill: -wb-olive;
+    -fx-font-weight: 600;
+}
+
+.tab-pane > .tab-content-area {
+    -fx-padding: 11px 0 0 0;
+}
+
+.text-area .content, .text-area .viewport {
+    -fx-background-color: -wb-surface;
+    -fx-background-radius: 5px;
+}
+
+.response-body .content, .response-body .viewport {
+    -fx-background-color: -wb-inset;
 }

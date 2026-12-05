@@ -1,6 +1,8 @@
 package httpserver.ui;
 
+import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.chart.AreaChart;
 import javafx.scene.chart.NumberAxis;
 import javafx.scene.chart.XYChart;
@@ -10,15 +12,13 @@ import javafx.scene.control.ProgressBar;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextFormatter;
-import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.DirectoryChooser;
-
-import java.util.List;
 
 import static httpserver.ui.ViewComponents.endpointLabel;
 import static httpserver.ui.ViewComponents.horizontalSpacer;
@@ -26,14 +26,12 @@ import static httpserver.ui.ViewComponents.label;
 
 /** Displays the server overview and keeps edits to the next-start settings. */
 final class ServerView extends ScrollPane {
-    private static final double METRIC_GAP = 10;
-    private static final double FOUR_METRIC_COLUMNS_MIN_WIDTH = 650;
-
     ServerView(String endpoint) {
         setId("server-view");
         getStyleClass().add("page-scroll");
         setFitToWidth(true);
         setFitToHeight(true);
+        setHbarPolicy(ScrollBarPolicy.NEVER);
 
         var dashboard = dashboard();
         var page = new VBox(20, heading(endpoint), dashboard);
@@ -64,36 +62,10 @@ final class ServerView extends ScrollPane {
         return columns;
     }
 
-    private static GridPane metrics() {
-        var cards = List.of(capacity("Busy workers", 8, 8),
+    private static MetricCards metrics() {
+        return new MetricCards(capacity("Busy workers", 8, 8),
                 capacity("Queued connections", 3, 32),
                 metric("Requests/sec", "3"), metric("Uptime", "06m 24s"));
-        var grid = new GridPane();
-        grid.setHgap(METRIC_GAP);
-        grid.setVgap(METRIC_GAP);
-        grid.setMinWidth(0);
-        grid.getChildren().addAll(cards);
-        arrangeMetrics(grid, cards, 2);
-        grid.widthProperty().addListener((observable, oldWidth, newWidth) -> {
-            int columns = newWidth.doubleValue() >= FOUR_METRIC_COLUMNS_MIN_WIDTH ? 4 : 2;
-            if (grid.getColumnConstraints().size() != columns) {
-                arrangeMetrics(grid, cards, columns);
-            }
-        });
-        return grid;
-    }
-
-    /** Keeps all metric cards visible in either one or two rows. */
-    private static void arrangeMetrics(GridPane grid, List<VBox> cards, int columns) {
-        grid.getColumnConstraints().clear();
-        for (int column = 0; column < columns; column++) {
-            var width = new ColumnConstraints();
-            width.setPercentWidth(100.0 / columns);
-            grid.getColumnConstraints().add(width);
-        }
-        for (int index = 0; index < cards.size(); index++) {
-            GridPane.setConstraints(cards.get(index), index % columns, index / columns);
-        }
     }
 
     private static VBox metric(String description, String value) {
@@ -103,8 +75,6 @@ final class ServerView extends ScrollPane {
         number.getStyleClass().add("protocol");
         var card = new VBox(7, title, number);
         card.getStyleClass().add("metric-card");
-        card.setMinHeight(92);
-        card.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
         return card;
     }
 
@@ -200,5 +170,55 @@ final class ServerView extends ScrollPane {
         label.setLabelFor(field);
         GridPane.setHgrow(field, Priority.ALWAYS);
         grid.addRow(row, label, field);
+    }
+
+    /** Measures the rows for the available width before positioning the cards. */
+    private static final class MetricCards extends Pane {
+        private static final double GAP = 10;
+        private static final double CARD_HEIGHT = 92;
+        private static final double WIDE_WIDTH = 650;
+
+        private MetricCards(Node... cards) {
+            super(cards);
+            setMinWidth(0);
+        }
+
+        @Override
+        public Orientation getContentBias() {
+            return Orientation.HORIZONTAL;
+        }
+
+        @Override
+        protected double computeMinHeight(double width) {
+            return computePrefHeight(width);
+        }
+
+        @Override
+        protected double computePrefHeight(double width) {
+            int columns = columns(width);
+            int rows = (getManagedChildren().size() + columns - 1) / columns;
+            return rows * CARD_HEIGHT + Math.max(0, rows - 1) * GAP;
+        }
+
+        @Override
+        protected double computePrefWidth(double height) {
+            return WIDE_WIDTH;
+        }
+
+        @Override
+        protected void layoutChildren() {
+            int columns = columns(getWidth());
+            double columnWidth = Math.max(0, (getWidth() - (columns - 1) * GAP) / columns);
+            var cards = getManagedChildren();
+            for (int index = 0; index < cards.size(); index++) {
+                double x = (index % columns) * (columnWidth + GAP);
+                double y = (index / columns) * (CARD_HEIGHT + GAP);
+                cards.get(index).resizeRelocate(x, y, columnWidth, CARD_HEIGHT);
+            }
+        }
+
+        private static int columns(double width) {
+            return width < 0 || width >= WIDE_WIDTH ? 4 : 2;
+        }
     }
 }

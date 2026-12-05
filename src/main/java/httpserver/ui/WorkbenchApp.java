@@ -2,7 +2,10 @@ package httpserver.ui;
 
 import javafx.application.Application;
 import javafx.scene.Scene;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.text.Font;
+import javafx.stage.Screen;
 import javafx.stage.Stage;
 
 import java.io.IOException;
@@ -14,13 +17,21 @@ public final class WorkbenchApp extends Application {
     @Override
     public void start(Stage stage) {
         loadFonts();
-        var scene = new Scene(new WorkbenchView(), 1240, 780);
+
+        var usableArea = Screen.getPrimary().getVisualBounds();
+        double width = Math.min(1240, usableArea.getWidth() * 0.95);
+        double height = Math.min(780, usableArea.getHeight() * 0.92);
+        Runnable toggleFullScreen = () -> stage.setFullScreen(!stage.isFullScreen());
+        var view = new WorkbenchView(stage.fullScreenProperty(), toggleFullScreen);
+        var scene = new Scene(view, width, height);
         scene.getStylesheets().add(resource("workbench.css"));
+        scene.getAccelerators().put(new KeyCodeCombination(KeyCode.F11), toggleFullScreen);
 
         stage.setTitle("HTTP Workbench");
+        stage.setFullScreenExitHint("Press Esc or F11 to exit full screen");
         stage.setScene(scene);
-        stage.setMinWidth(1000);
-        stage.setMinHeight(650);
+        stage.setMinWidth(Math.min(720, width));
+        stage.setMinHeight(Math.min(500, height));
         stage.show();
     }
 
