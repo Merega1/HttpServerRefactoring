@@ -1,0 +1,217 @@
+.workbench {
+    -wb-paper: #f8f5ee;
+    -wb-sidebar: #f2eee5;
+    -wb-surface: #fffdf8;
+    -wb-inset: #f3f1ea;
+    -wb-rule: #d9d4c8;
+    -wb-ink: #272b22;
+    -wb-muted: #595f51;
+    -wb-olive: #405937;
+    -wb-highlight: #e1e8d4;
+    -wb-hover: #ecefe3;
+    -fx-background-color: -wb-paper;
+    -fx-font-family: "Instrument Sans";
+    -fx-font-size: 14px;
+    -fx-text-background-color: -wb-ink;
+    -fx-accent: -wb-olive;
+    -fx-focus-color: -wb-olive;
+    -fx-faint-focus-color: transparent;
+}
+
+.label {
+    -fx-text-fill: -wb-ink;
+}
+
+.sidebar {
+    -fx-pref-width: 168px;
+    -fx-min-width: 168px;
+    -fx-background-color: -wb-sidebar;
+    -fx-border-color: transparent -wb-rule transparent transparent;
+    -fx-padding: 29px 13px 16px 13px;
+}
+
+.brand {
+    -fx-font-family: "Bricolage Grotesque";
+    -fx-font-weight: bold;
+    -fx-font-size: 19px;
+    -fx-padding: 0 0 0 7px;
+}
+
+.nav-button {
+    -fx-alignment: center-left;
+    -fx-background-color: transparent;
+    -fx-background-radius: 6px;
+    -fx-border-radius: 6px;
+    -fx-border-color: transparent;
+    -fx-text-fill: -wb-ink;
+    -fx-font-weight: 600;
+    -fx-padding: 9px 12px;
+    -fx-cursor: hand;
+}
+
+.nav-button:hover {
+    -fx-background-color: -wb-hover;
+}
+
+.nav-button:selected {
+    -fx-background-color: -wb-highlight;
+    -fx-text-fill: -wb-olive;
+}
+
+.nav-button:focused {
+    -fx-border-color: -wb-olive;
+}
+
+.page {
+    -fx-padding: 28px;
+}
+
+.page-title, .section-title {
+    -fx-font-family: "Bricolage Grotesque";
+    -fx-font-weight: bold;
+}
+
+.page-title {
+    -fx-font-size: 34px;
+}
+
+.section-title {
+    -fx-font-size: 22px;
+}
+
+.muted {
+    -fx-text-fill: -wb-muted;
+}
+
+.protocol {
+    -fx-font-family: "IBM Plex Mono";
+}
+
+.page-scroll, .page-scroll > .viewport {
+    -fx-background-color: -wb-paper;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.section-card, .metric-card {
+    -fx-background-color: -wb-surface;
+    -fx-background-radius: 8px;
+    -fx-border-color: -wb-rule;
+    -fx-border-radius: 8px;
+}
+
+.section-card {
+    -fx-padding: 18px;
+}
+
+.metric-card {
+    -fx-padding: 11px 12px;
+}
+
+.metric-label, .preview-label {
+    -fx-font-size: 13px;
+    -fx-text-fill: -wb-muted;
+}
+
+.metric-value {
+    -fx-font-size: 22px;
+}
+
+.configuration-panel {
+    -fx-pref-width: 306px;
+    -fx-min-width: 273px;
+    -fx-max-width: 320px;
+}
+
+.endpoint, .status-chip {
+    -fx-background-radius: 5px;
+    -fx-padding: 6px 9px;
+}
+
+.endpoint {
+    -fx-background-color: -wb-inset;
+    -fx-text-fill: -wb-muted;
+    -fx-font-size: 12px;
+}
+
+.status-chip {
+    -fx-background-color: -wb-highlight;
+    -fx-text-fill: -wb-olive;
+    -fx-font-weight: 600;
+}
+
+.button, .text-field, .combo-box, .text-area {
+    -fx-background-color: -wb-surface;
+    -fx-background-insets: 0;
+    -fx-background-radius: 5px;
+    -fx-border-color: -wb-rule;
+    -fx-border-radius: 5px;
+    -fx-text-fill: -wb-ink;
+}
+
+.button {
+    -fx-padding: 6px 13px;
+    -fx-font-weight: 600;
+    -fx-cursor: hand;
+}
+
+.button:hover {
+    -fx-background-color: -wb-hover;
+}
+
+.button:focused, .text-input:focused, .combo-box:focused {
+    -fx-border-color: -wb-olive;
+}
+
+.button:disabled {
+    -fx-opacity: 0.63;
+}
+
+.primary-button, .primary-button:hover {
+    -fx-background-color: -wb-olive;
+    -fx-border-color: -wb-olive;
+    -fx-text-fill: white;
+}
+
+.text-field {
+    -fx-padding: 6px 8px;
+}
+
+.capacity-gauge {
+    -fx-pref-height: 6px;
+    -fx-max-height: 6px;
+}
+
+.capacity-gauge > .track {
+    -fx-background-color: -wb-highlight;
+    -fx-background-radius: 3px;
+}
+
+.capacity-gauge > .bar {
+    -fx-background-color: -wb-olive;
+    -fx-background-insets: 0;
+    -fx-background-radius: 3px;
+    -fx-padding: 3px;
+}
+
+.chart-plot-background {
+    -fx-background-color: transparent;
+}
+
+.chart-horizontal-grid-lines, .chart-vertical-zero-line, .chart-horizontal-zero-line {
+    -fx-stroke: -wb-rule;
+}
+
+.chart-series-area-line {
+    -fx-stroke: -wb-olive;
+    -fx-stroke-width: 2px;
+}
+
+.chart-series-area-fill {
+    -fx-fill: #5774472a;
+}
+
+.axis {
+    -fx-tick-label-fill: -wb-muted;
+    -fx-tick-label-font-size: 11px;
+}
