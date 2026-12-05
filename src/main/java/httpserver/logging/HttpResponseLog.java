@@ -9,23 +9,23 @@ import java.util.UUID;
 /**
  * Immutable Value Object capturing an outgoing HTTP response audit entry.
  *
- * <p>Refactoring summary:
- * <ul>
- *   <li><b>Immutable Value Object Pattern:</b> Marked the class and all fields {@code final} and
- *       implemented {@link #equals(Object)}, {@link #hashCode()}, and {@link #toString()}.</li>
- *   <li><b>Eliminated Invalid Object State:</b> Removed the dead no-arg constructor (which left
+ * Refactoring summary:
+ *
+ *   Immutable Value Object Pattern: Marked the class and all fields {@code final} and
+ *       implemented {@link #equals(Object)}, {@link #hashCode()}, and {@link #toString()}.
+ *   Eliminated Invalid Object State: Removed the dead no-arg constructor (which left
  *       all fields {@code null}/{@code 0}) and added fail-fast validation for {@code responseId},
  *       {@code requestId}, {@code clientIpAddress}, {@code processingTime}, and
- *       {@code httpResponse}.</li>
- *   <li><b>Static Factory Methods &amp; Type-Safe Duration:</b> Added {@link #of(HttpRequestLog, Duration, HttpResponse)}
+ *       {@code httpResponse}.
+ *   Static Factory Methods &amp; Type-Safe Duration: Added {@link #of(HttpRequestLog, Duration, HttpResponse)}
  *       (eliminating Data Clump duplication of {@code requestId}/{@code ipAddress} at call sites),
  *       {@link #of(String, String, Duration, HttpResponse)}, and an explicit-{@code responseId}
- *       constructor for deterministic testing.</li>
- *   <li><b>Typo Fixes &amp; Backward Compatibility (Open/Closed Principle):</b> Fixed
+ *       constructor for deterministic testing.
+ *   Typo Fixes &amp; Backward Compatibility (Open/Closed Principle): Fixed
  *       {@code clientIpAddresse} &rarr; {@link #getClientIpAddress()} and {@code resoureceSize}
  *       &rarr; {@link #getResourceSize()}, while retaining {@link #getClientIpAddresse()} and
- *       {@link #getResoureceSize()} as delegating aliases.</li>
- * </ul>
+ *       {@link #getResoureceSize()} as delegating aliases.
+ *
  */
 public final class HttpResponseLog {
     private final String responseId;

@@ -10,21 +10,21 @@ import java.util.UUID;
 /**
  * Immutable Value Object capturing an incoming HTTP request audit entry.
  *
- * <p>Refactoring summary:
- * <ul>
- *   <li><b>Immutable Value Object Pattern:</b> Marked all fields {@code private final} and
+ * Refactoring summary:
+ *
+ *  Immutable Value Object Pattern: Marked all fields {@code private final} and
  *       implemented value-based {@link #equals(Object)}, {@link #hashCode()}, and
- *       {@link #toString()}.</li>
- *   <li><b>Eliminated Invalid Object State:</b> Removed the dead no-arg constructor (which left
+ *       {@link #toString()}.
+ *  Eliminated Invalid Object State:</b> Removed the dead no-arg constructor (which left
  *       all fields {@code null}/{@code 0}) and added fail-fast validation for {@code requestId},
- *       {@code httpRequest}, {@code ipAddress}, and {@code timestamp}.</li>
- *   <li><b>Static Factory Methods &amp; Testability:</b> Added {@link #of(HttpRequest, String, Instant)},
+ *       {@code httpRequest}, {@code ipAddress}, and {@code timestamp}.
+ *  Static Factory Methods &amp; Testability: Added {@link #of(HttpRequest, String, Instant)},
  *       {@link #capture(HttpRequest, String)}, and an explicit-{@code requestId} constructor for
- *       deterministic unit testing.</li>
- *   <li><b>Typo Fix &amp; Backward Compatibility:</b> Corrected {@code ipAddresse} to
+ *       deterministic unit testing.
+ *  Typo Fix &amp; Backward Compatibility: Corrected {@code ipAddresse} to
  *       {@link #getIpAddress()} while keeping {@link #getIpAddresse()} as a delegating alias so
- *       {@code LoggerService} continues compiling unchanged (Open/Closed Principle).</li>
- * </ul>
+ *       {@code LoggerService} continues compiling unchanged (Open/Closed Principle).
+ *
  */
 public final class HttpRequestLog {
     private final String requestId;

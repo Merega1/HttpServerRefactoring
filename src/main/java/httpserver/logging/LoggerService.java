@@ -16,10 +16,10 @@ import java.util.Objects;
 /**
  * Structured JSON audit logger for HTTP request/response exchanges.
  *
- * <p>
+ *
  * Refactoring summary:
- * <ul>
- * <li><b>Dependency Inversion &amp; Strategy Pattern ({@link LogSink}):</b>
+ *
+ * Dependency Inversion &amp; Strategy Pattern ({@link LogSink}):
  * Converted from a
  * static-only Log4j2 wrapper into an instantiable service accepting an injected
  * {@link LogSink}
@@ -27,27 +27,27 @@ import java.util.Objects;
  * preserved for
  * backward compatibility with {@code ClientHandler}). Enables pure unit testing
  * without
- * global static mocking.</li>
- * <li><b>DTO / Projection Pattern ({@link ExchangeLogDto}):</b> Replaced direct
+ * global static mocking.
+ * DTO / Projection Pattern ({@link ExchangeLogDto}): Replaced direct
  * Gson serialization
  * of raw {@link HttpRequest}/{@link HttpResponse} objects (which serialized
  * {@code HttpBody}'s
  * {@code byte[]} as huge numeric arrays and coupled logs to internal field
  * names) with
  * explicit metadata projections containing status, method, target, headers, and
- * byte counts.</li>
- * <li><b>Thread-Safety Fix:</b> Replaced {@code Utilities.formatTimestamp}
+ * byte counts.
+ * Thread-Safety Fix: Replaced {@code Utilities.formatTimestamp}
  * (which uses a shared,
  * non-thread-safe {@code SimpleDateFormat}) with an immutable, thread-safe
- * {@link DateTimeFormatter} in UTC.</li>
- * <li><b>Structured Logging Hygiene:</b> Defaulted Gson output to single-line
+ * {@link DateTimeFormatter} in UTC.
+ * Structured Logging Hygiene: Defaulted Gson output to single-line
  * JSON (NDJSON-safe
  * under concurrent threads; optional pretty-printing remains configurable via
  * constructor) and
  * updated references to use corrected getters ({@code getIpAddress},
  * {@code getClientIpAddress},
  * {@code getResourceSize}).</li>
- * </ul>
+
  */
 public class LoggerService {
     private static final Logger DEFAULT_LOGGER = LogManager.getLogger(LoggerService.class);

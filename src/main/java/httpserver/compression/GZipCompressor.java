@@ -10,21 +10,21 @@ import java.util.zip.GZIPOutputStream;
 /**
  * Compresses byte payloads and streams using GZIP encoding.
  *
- * <p>Refactoring summary:
- * <ul>
- *   <li><b>Instantiable Service + Reusable Default ({@link #DEFAULT}):</b> Converted from a purely
+ * Refactoring summary:
+ *
+ *   Instantiable Service + Reusable Default ({@link #DEFAULT}): Converted from a purely
  *       static utility class into an immutable, configurable instance with a {@code bufferSize}
  *       while preserving {@link #compressFile(byte[])} for backward compatibility (Open/Closed
- *       Principle).</li>
- *   <li><b>Clear Naming &amp; Streaming Support:</b> Renamed operation semantics from
+ *       Principle).
+ *   Clear Naming &amp; Streaming Support: Renamed operation semantics from
  *       {@code compressFile(byte[])} to {@link #compress(byte[])} (it compresses raw bytes, not a
  *       {@code File}) and added {@link #compress(InputStream, OutputStream)} so large streams do
- *       not require full in-memory buffering (Single Responsibility &amp; Memory Efficiency).</li>
- *   <li><b>Fail-Fast Null &amp; Parameter Validation:</b> Added {@link Objects#requireNonNull}
+ *       not require full in-memory buffering (Single Responsibility &amp; Memory Efficiency).
+ *   Fail-Fast Null &amp; Parameter Validation: Added {@link Objects#requireNonNull}
  *       guards on inputs and positive {@code bufferSize} validation, and removed the redundant
  *       explicit {@code gzos.finish()} call because try-with-resources {@code close()} already
- *       finishes and flushes the GZIP trailer cleanly.</li>
- * </ul>
+ *       finishes and flushes the GZIP trailer cleanly.
+ *
  */
 public class GZipCompressor {
     public static final int DEFAULT_BUFFER_SIZE = 8192;
