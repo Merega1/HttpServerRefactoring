@@ -36,9 +36,7 @@ public final class HttpRequestLog {
         this(UUID.randomUUID().toString(), httpRequest, ipAddress, timestamp);
     }
 
-    /**
-     * Explicit-{@code requestId} constructor enabling deterministic unit testing and correlation.
-     */
+
     public HttpRequestLog(String requestId, HttpRequest httpRequest, String ipAddress, long timestamp) {
         this.requestId = requireNonBlank(requestId, "requestId");
         this.httpRequest = Objects.requireNonNull(httpRequest, "httpRequest");
