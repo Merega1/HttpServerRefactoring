@@ -13,9 +13,17 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <log4j.version>2.26.1</log4j.version>
         <javafx.version>21.0.13.1</javafx.version>
+        <jna.version>5.18.1</jna.version>
+        <prism.verbose>false</prism.verbose>
+        <workbench.theme>system</workbench.theme>
     </properties>
 
     <dependencies>
+        <dependency>
+            <groupId>net.java.dev.jna</groupId>
+            <artifactId>jna-platform</artifactId>
+            <version>${jna.version}</version>
+        </dependency>
         <dependency>
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-controls</artifactId>
@@ -63,6 +71,10 @@
                 <version>0.0.8</version>
                 <configuration>
                     <mainClass>httpserver.ui.WorkbenchApp</mainClass>
+                    <options>
+                        <option>-Dprism.verbose=${prism.verbose}</option>
+                        <option>-Dworkbench.theme=${workbench.theme}</option>
+                    </options>
                 </configuration>
             </plugin>
         </plugins>
@@ -72,27 +84,6 @@
         <!-- Retained so the existing mvn -Pjavafx-preview javafx:run command keeps working. -->
         <profile>
             <id>javafx-preview</id>
-        </profile>
-        <profile>
-            <id>javafx-windows-renderer</id>
-            <activation>
-                <os>
-                    <family>Windows</family>
-                </os>
-            </activation>
-            <build>
-                <plugins>
-                    <plugin>
-                        <groupId>org.openjfx</groupId>
-                        <artifactId>javafx-maven-plugin</artifactId>
-                        <configuration>
-                            <options>
-                                <option>-Dprism.order=sw</option>
-                            </options>
-                        </configuration>
-                    </plugin>
-                </plugins>
-            </build>
         </profile>
     </profiles>
 
