@@ -50,16 +50,13 @@ final class ServerView extends ScrollPane {
         return header;
     }
 
-    private HBox dashboard() {
+    private ResponsiveDashboard dashboard() {
         var traffic = trafficPanel();
         var overview = new VBox(16, metrics(), traffic);
         overview.setMinWidth(0);
-        HBox.setHgrow(overview, Priority.ALWAYS);
         VBox.setVgrow(traffic, Priority.ALWAYS);
 
-        var columns = new HBox(18, overview, configuration());
-        columns.setAlignment(Pos.TOP_LEFT);
-        return columns;
+        return new ResponsiveDashboard(overview, configuration());
     }
 
     private static MetricCards metrics() {
@@ -170,6 +167,66 @@ final class ServerView extends ScrollPane {
         label.setLabelFor(field);
         GridPane.setHgrow(field, Priority.ALWAYS);
         grid.addRow(row, label, field);
+    }
+
+    /** Places configuration below the overview when the available width is narrow. */
+    private static final class ResponsiveDashboard extends Pane {
+        private static final double GAP = 18;
+
+        private final VBox overview;
+        private final VBox configuration;
+
+        private ResponsiveDashboard(VBox overview, VBox configuration) {
+            super(overview, configuration);
+            this.overview = overview;
+            this.configuration = configuration;
+            setMinWidth(0);
+        }
+
+        @Override
+        public Orientation getContentBias() {
+            return Orientation.HORIZONTAL;
+        }
+
+        @Override
+        protected double computePrefWidth(double height) {
+            return overview.prefWidth(-1) + GAP + configuration.prefWidth(-1);
+        }
+
+        @Override
+        protected double computeMinHeight(double width) {
+            return computePrefHeight(width);
+        }
+
+        @Override
+        protected double computePrefHeight(double width) {
+            double available = width < 0 ? computePrefWidth(-1) : width;
+            if (hasTwoColumns(available)) {
+                double sideWidth = configuration.prefWidth(-1);
+                return Math.max(overview.prefHeight(available - GAP - sideWidth),
+                        configuration.prefHeight(sideWidth));
+            }
+            return overview.prefHeight(available) + GAP + configuration.prefHeight(available);
+        }
+
+        @Override
+        protected void layoutChildren() {
+            double width = getWidth();
+            if (hasTwoColumns(width)) {
+                double sideWidth = configuration.prefWidth(-1);
+                double mainWidth = width - GAP - sideWidth;
+                overview.resizeRelocate(0, 0, mainWidth, Math.max(getHeight(), overview.prefHeight(mainWidth)));
+                configuration.resizeRelocate(mainWidth + GAP, 0, sideWidth, configuration.prefHeight(sideWidth));
+            } else {
+                double mainHeight = overview.prefHeight(width);
+                overview.resizeRelocate(0, 0, width, mainHeight);
+                configuration.resizeRelocate(0, mainHeight + GAP, width, configuration.prefHeight(width));
+            }
+        }
+
+        private boolean hasTwoColumns(double width) {
+            return width >= overview.prefWidth(-1) + GAP + configuration.prefWidth(-1);
+        }
     }
 
     /** Measures the rows for the available width before positioning the cards. */

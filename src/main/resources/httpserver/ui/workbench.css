@@ -22,19 +22,39 @@
     -fx-text-fill: -wb-ink;
 }
 
+.workbench-window {
+    -fx-border-color: -wb-rule;
+}
+
+.workbench-window:maximized {
+    -fx-border-color: transparent;
+}
+
+.window-title-bar {
+    -fx-alignment: center-left;
+    -fx-background-color: -wb-sidebar;
+    -fx-border-color: transparent transparent -wb-rule transparent;
+    -fx-padding: 6px 8px 6px 15px;
+    -fx-spacing: 3px;
+}
+
+.window-title-grip {
+    -fx-alignment: center-left;
+    -fx-min-height: 28px;
+}
+
+.window-title {
+    -fx-font-family: "Bricolage Grotesque";
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+}
+
 .sidebar {
     -fx-pref-width: 168px;
     -fx-min-width: 168px;
     -fx-background-color: -wb-sidebar;
     -fx-border-color: transparent -wb-rule transparent transparent;
-    -fx-padding: 29px 13px 16px 13px;
-}
-
-.brand {
-    -fx-font-family: "Bricolage Grotesque";
-    -fx-font-weight: bold;
-    -fx-font-size: 19px;
-    -fx-padding: 0 0 0 7px;
+    -fx-padding: 16px 13px;
 }
 
 .nav-button {
@@ -144,7 +164,6 @@
 .configuration-panel {
     -fx-pref-width: 306px;
     -fx-min-width: 273px;
-    -fx-max-width: 320px;
 }
 
 .endpoint, .status-chip {
@@ -189,6 +208,28 @@
 
 .button:disabled {
     -fx-opacity: 0.63;
+}
+
+.window-control {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 0;
+    -fx-min-width: 34px;
+    -fx-min-height: 28px;
+    -fx-font-size: 16px;
+}
+
+.window-control:hover {
+    -fx-background-color: -wb-highlight;
+}
+
+.window-control:focused {
+    -fx-border-color: -wb-olive;
+}
+
+#close-window:hover {
+    -fx-background-color: #efdcd4;
+    -fx-text-fill: #852f25;
 }
 
 .primary-button, .primary-button:hover {
