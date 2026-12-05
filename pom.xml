@@ -69,23 +69,9 @@
     </build>
 
     <profiles>
-        <!-- Build the desktop preview independently while server integration is in progress. -->
+        <!-- Retained so the existing mvn -Pjavafx-preview javafx:run command keeps working. -->
         <profile>
             <id>javafx-preview</id>
-            <build>
-                <plugins>
-                    <plugin>
-                        <groupId>org.apache.maven.plugins</groupId>
-                        <artifactId>maven-compiler-plugin</artifactId>
-                        <configuration>
-                            <includes>
-                                <include>httpserver/ui/**/*.java</include>
-                                <include>httpserver/http/HttpMethod.java</include>
-                            </includes>
-                        </configuration>
-                    </plugin>
-                </plugins>
-            </build>
         </profile>
         <profile>
             <id>javafx-windows-renderer</id>

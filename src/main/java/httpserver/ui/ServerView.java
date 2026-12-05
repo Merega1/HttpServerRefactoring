@@ -19,14 +19,20 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.DirectoryChooser;
+import javafx.beans.binding.Bindings;
+
+import java.nio.file.Files;
 
 import static httpserver.ui.ViewComponents.endpointLabel;
 import static httpserver.ui.ViewComponents.horizontalSpacer;
 import static httpserver.ui.ViewComponents.label;
 
-/** Displays the server overview and keeps edits to the next-start settings. */
+/** Displays live server metrics and settings for the next start. */
 final class ServerView extends ScrollPane {
-    ServerView(String endpoint) {
+    private final WorkbenchController controller;
+
+    ServerView(WorkbenchController controller) {
+        this.controller = controller;
         setId("server-view");
         getStyleClass().add("page-scroll");
         setFitToWidth(true);
@@ -34,18 +40,45 @@ final class ServerView extends ScrollPane {
         setHbarPolicy(ScrollBarPolicy.NEVER);
 
         var dashboard = dashboard();
-        var page = new VBox(20, heading(endpoint), dashboard);
+        var page = new VBox(20, heading(), dashboard);
         page.getStyleClass().add("page");
         VBox.setVgrow(dashboard, Priority.ALWAYS);
         setContent(page);
     }
 
-    private static HBox heading(String endpoint) {
+    private HBox heading() {
+        var start = new Button("Start");
+        start.setId("start-server");
+        start.getStyleClass().add("primary-button");
+        start.setOnAction(event -> controller.start());
+        start.disableProperty().bind(Bindings.createBooleanBinding(
+                () -> controller.busyProperty().get() || controller.metricsProperty().get().state()
+                        != httpserver.server.HttpServer.State.STOPPED,
+                controller.busyProperty(), controller.metricsProperty()));
         var stop = new Button("Stop");
-        stop.setDisable(true);
+        stop.setId("stop-server");
+        stop.setOnAction(event -> controller.stop());
+        stop.disableProperty().bind(Bindings.createBooleanBinding(
+                () -> controller.busyProperty().get() || controller.metricsProperty().get().state()
+                        != httpserver.server.HttpServer.State.RUNNING,
+                controller.busyProperty(), controller.metricsProperty()));
 
-        var header = new HBox(12, label("Server", "page-title"), label("Preview data", "preview-label"),
-                horizontalSpacer(), label("Running", "status-chip"), endpointLabel(endpoint), stop);
+        var state = label("Stopped", "status-chip");
+        var address = endpointLabel(controller.endpoint());
+        controller.metricsProperty().addListener((property, before, current) -> {
+            state.setText(current.state() == httpserver.server.HttpServer.State.RUNNING ? "Running" : "Stopped");
+            if (current.state() == httpserver.server.HttpServer.State.RUNNING) {
+                state.getStyleClass().remove("status-idle");
+            } else if (!state.getStyleClass().contains("status-idle")) {
+                state.getStyleClass().add("status-idle");
+            }
+            address.setText(controller.endpoint());
+        });
+        state.getStyleClass().add("status-idle");
+        controller.settingsProperty().addListener((property, before, current) -> address.setText(controller.endpoint()));
+
+        var header = new HBox(12, label("Server", "page-title"),
+                horizontalSpacer(), state, address, start, stop);
         header.setAlignment(Pos.CENTER_LEFT);
         return header;
     }
@@ -59,10 +92,23 @@ final class ServerView extends ScrollPane {
         return new ResponsiveDashboard(overview, configuration());
     }
 
-    private static MetricCards metrics() {
-        return new MetricCards(capacity("Busy workers", 8, 8),
-                capacity("Queued connections", 3, 32),
-                metric("Requests/sec", "3"), metric("Uptime", "06m 24s"));
+    private MetricCards metrics() {
+        var workers = capacity("Busy workers", controller.metricsProperty().get().maxWorkers());
+        var queue = capacity("Queued connections", controller.metricsProperty().get().queueCapacity());
+        var rate = metric("Requests/sec", "0");
+        var uptime = metric("Uptime", "00m 00s");
+        var total = metric("Total requests", "0");
+        var rejected = metric("Rejected connections", "0");
+        controller.metricsProperty().addListener((property, old, current) -> {
+            updateCapacity(workers, current.busyWorkers(), current.maxWorkers());
+            updateCapacity(queue, current.queuedConnections(), current.queueCapacity());
+            ((Label) uptime.getChildren().get(1)).setText(formatUptime(current.uptimeMillis()));
+            ((Label) total.getChildren().get(1)).setText(Long.toString(current.requests()));
+            ((Label) rejected.getChildren().get(1)).setText(Long.toString(current.rejectedConnections()));
+        });
+        controller.requestsPerSecondProperty().addListener((property, old, current) ->
+                ((Label) rate.getChildren().get(1)).setText(current.toString()));
+        return new MetricCards(workers, queue, rate, uptime, total, rejected);
     }
 
     private static VBox metric(String description, String value) {
@@ -75,26 +121,40 @@ final class ServerView extends ScrollPane {
         return card;
     }
 
-    private static VBox capacity(String description, int count, int limit) {
-        var card = metric(description, count + " / " + limit);
-        var gauge = new ProgressBar((double) count / limit);
-        gauge.setAccessibleText(description + " " + count + " of " + limit);
+    private static VBox capacity(String description, int limit) {
+        var card = metric(description, "0 / " + limit);
+        var gauge = new ProgressBar(0);
+        gauge.setAccessibleText(description + " 0 of " + limit);
         gauge.setMaxWidth(Double.MAX_VALUE);
         gauge.getStyleClass().add("capacity-gauge");
         card.getChildren().add(gauge);
         return card;
     }
 
-    private static VBox trafficPanel() {
+    private static void updateCapacity(VBox card, int count, int limit) {
+        ((Label) card.getChildren().get(1)).setText(count + " / " + limit);
+        var gauge = (ProgressBar) card.getChildren().get(2);
+        gauge.setProgress(limit == 0 ? 0 : (double) count / limit);
+        gauge.setAccessibleText(((Label) card.getChildren().get(0)).getText() + " " + count + " of " + limit);
+    }
+
+    private static String formatUptime(long millis) {
+        long seconds = millis / 1000;
+        return String.format("%02dh %02dm", seconds / 3600, seconds / 60 % 60)
+                + String.format(" %02ds", seconds % 60);
+    }
+
+    private VBox trafficPanel() {
         var heading = new HBox(10, label("Request rate", "section-title"),
                 horizontalSpacer(), label("Last 60 seconds", "muted"));
         heading.setAlignment(Pos.CENTER_LEFT);
 
         var time = new NumberAxis(-60, 0, 15);
-        var rate = new NumberAxis(0, 8, 2);
+        var rate = new NumberAxis();
+        rate.setLowerBound(0);
         var chart = new AreaChart<Number, Number>(time, rate);
         chart.setId("request-rate-chart");
-        chart.setAccessibleText("Sample requests per second over the last minute");
+        chart.setAccessibleText("Measured requests per second over the last minute");
         chart.setMinWidth(0);
         chart.setMinHeight(230);
         chart.setPrefHeight(330);
@@ -103,12 +163,19 @@ final class ServerView extends ScrollPane {
         chart.setCreateSymbols(false);
         chart.setVerticalGridLinesVisible(false);
 
-        int[] sample = {1, 2, 2, 4, 3, 2, 2, 3, 5, 4, 2, 3, 4, 3, 2, 4, 6, 4, 3, 2, 3};
         var points = new XYChart.Series<Number, Number>();
-        for (int index = 0; index < sample.length; index++) {
-            points.getData().add(new XYChart.Data<>(index * 3 - 60, sample[index]));
-        }
         chart.getData().add(points);
+        controller.metricsProperty().addListener((property, previous, current) -> {
+            if (previous.state() != httpserver.server.HttpServer.State.RUNNING
+                    && current.state() == httpserver.server.HttpServer.State.RUNNING) {
+                points.getData().clear();
+            }
+        });
+        controller.sampleNumberProperty().addListener((property, old, current) -> {
+            for (var point : points.getData()) point.setXValue(point.getXValue().intValue() - 1);
+            points.getData().removeIf(point -> point.getXValue().intValue() < -59);
+            points.getData().add(new XYChart.Data<>(0, controller.requestsPerSecondProperty().get()));
+        });
         VBox.setVgrow(chart, Priority.ALWAYS);
 
         var panel = new VBox(12, heading, chart);
@@ -117,15 +184,16 @@ final class ServerView extends ScrollPane {
     }
 
     private VBox configuration() {
+        WorkbenchSettings saved = controller.settingsProperty().get();
         var numbers = new GridPane();
         numbers.setHgap(12);
         numbers.setVgap(12);
-        addNumber(numbers, 0, "Port", "port", "45321");
-        addNumber(numbers, 1, "Max workers", "workers", "12");
-        addNumber(numbers, 2, "Queue capacity", "queue-capacity", "32");
-        addNumber(numbers, 3, "Requests/min per IP", "rate-limit", "20");
+        var port = addNumber(numbers, 0, "Port", "port", saved.port());
+        var workers = addNumber(numbers, 1, "Max workers", "workers", saved.workers());
+        var queue = addNumber(numbers, 2, "Queue capacity", "queue-capacity", saved.queueCapacity());
+        var limit = addNumber(numbers, 3, "Requests/min per IP", "rate-limit", saved.requestsPerMinute());
 
-        var root = new TextField();
+        var root = new TextField(saved.folder().toString());
         root.setId("serving-folder");
         root.setPromptText("Choose a folder");
         root.setMinWidth(0);
@@ -136,6 +204,7 @@ final class ServerView extends ScrollPane {
         browse.setOnAction(event -> {
             var chooser = new DirectoryChooser();
             chooser.setTitle("Choose the serving folder");
+            if (Files.isDirectory(saved.folder())) chooser.setInitialDirectory(saved.folder().toFile());
             var selected = chooser.showDialog(getScene().getWindow());
             if (selected != null) {
                 root.setText(selected.getAbsolutePath());
@@ -145,17 +214,32 @@ final class ServerView extends ScrollPane {
         var folder = new VBox(6, rootLabel, new HBox(8, root, browse));
 
         var save = new Button("Save for next start");
+        save.setId("save-settings");
         save.getStyleClass().add("primary-button");
         save.setMaxWidth(Double.MAX_VALUE);
-        save.setDisable(true);
+        save.disableProperty().bind(controller.busyProperty());
+        save.setOnAction(event -> {
+            try {
+                if (root.getText().isBlank()) throw new IllegalArgumentException("Choose a serving folder");
+                controller.save(new WorkbenchSettings(Integer.parseInt(port.getText()),
+                        Integer.parseInt(workers.getText()), Integer.parseInt(queue.getText()),
+                        Integer.parseInt(limit.getText()), java.nio.file.Path.of(root.getText())));
+            } catch (IllegalArgumentException error) {
+                controller.noticeProperty().set("Invalid settings: " + error.getMessage());
+            }
+        });
 
-        var configuration = new VBox(17, label("Configuration", "section-title"), numbers, folder, save);
+        var notice = label("", "muted");
+        notice.setWrapText(true);
+        notice.textProperty().bind(controller.noticeProperty());
+
+        var configuration = new VBox(17, label("Configuration", "section-title"), numbers, folder, save, notice);
         configuration.getStyleClass().addAll("section-card", "configuration-panel");
         return configuration;
     }
 
-    private static void addNumber(GridPane grid, int row, String caption, String id, String value) {
-        var field = new TextField(value);
+    private static TextField addNumber(GridPane grid, int row, String caption, String id, int value) {
+        var field = new TextField(Integer.toString(value));
         field.setId(id);
         field.setPrefColumnCount(5);
         field.setMaxWidth(Double.MAX_VALUE);
@@ -167,6 +251,7 @@ final class ServerView extends ScrollPane {
         label.setLabelFor(field);
         GridPane.setHgrow(field, Priority.ALWAYS);
         grid.addRow(row, label, field);
+        return field;
     }
 
     /** Places configuration below the overview when the available width is narrow. */
@@ -275,7 +360,7 @@ final class ServerView extends ScrollPane {
         }
 
         private static int columns(double width) {
-            return width < 0 || width >= WIDE_WIDTH ? 4 : 2;
+            return width < 0 || width >= WIDE_WIDTH ? 3 : 2;
         }
     }
 }

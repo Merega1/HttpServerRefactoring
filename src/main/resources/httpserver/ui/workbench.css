@@ -183,6 +183,11 @@
     -fx-font-weight: 600;
 }
 
+.status-chip.status-idle {
+    -fx-background-color: -wb-inset;
+    -fx-text-fill: -wb-muted;
+}
+
 .button, .text-field, .combo-box, .text-area {
     -fx-background-color: -wb-surface;
     -fx-background-insets: 0;
@@ -344,4 +349,26 @@
 
 .response-body .content, .response-body .viewport {
     -fx-background-color: -wb-inset;
+}
+
+.event-list, .file-list {
+    -fx-background-color: -wb-surface;
+    -fx-border-color: -wb-rule;
+    -fx-border-radius: 8px;
+    -fx-background-radius: 8px;
+}
+
+.event-list .list-cell, .file-list .list-cell {
+    -fx-background-color: -wb-surface;
+    -fx-text-fill: -wb-ink;
+    -fx-padding: 10px 12px;
+}
+
+.event-list .list-cell:odd, .file-list .list-cell:odd {
+    -fx-background-color: -wb-paper;
+}
+
+.event-list .list-cell:selected, .file-list .list-cell:selected {
+    -fx-background-color: -wb-highlight;
+    -fx-text-fill: -wb-olive;
 }

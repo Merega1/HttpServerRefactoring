@@ -10,11 +10,18 @@ import java.util.Objects;
 
 /** JavaFX entry point for HTTP Workbench. */
 public final class WorkbenchApp extends Application {
+    private WorkbenchController controller;
+
     @Override
     public void start(Stage stage) {
         loadFonts();
+        controller = new WorkbenchController();
+        stage.setOnCloseRequest(event -> controller.close());
+        new WorkbenchWindow(stage, new WorkbenchView(controller), resource("workbench.css")).show();
+    }
 
-        new WorkbenchWindow(stage, new WorkbenchView(), resource("workbench.css")).show();
+    @Override public void stop() {
+        if (controller != null) controller.close();
     }
 
     /** Loads the bundled fonts before the stylesheet is applied. */
