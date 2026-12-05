@@ -29,7 +29,7 @@ public record HttpRequest(HttpMethod method, String target, String version, Http
         return VERSION.matcher(version).matches();
     }
 
-    /** Checks that the target starts with a slash and uses the supported characters. */
+    /** Checks that a non-null target starts with a slash and uses the supported characters. */
     public static boolean isOriginTarget(String target) {
         return target.startsWith("/")
                 && target.chars().allMatch(c -> c > ' ' && c <= '~' && c != '#' && c != '\\');

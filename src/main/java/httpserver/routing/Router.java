@@ -25,10 +25,11 @@ public class Router {
 
     /** Registers an exact route, replacing an earlier handler for the same method and path. */
     public void addExactRoute(HttpMethod method, String path, Function<HttpRequest, HttpResponse> handler) {
+        requireRoutePath(path);
         exactRoutes.put(new RouteKey(method, path), new ExactRouteAdapter(Objects.requireNonNull(handler)));
     }
 
-    /** Returns the original exact-route handler, or null if there is no match. */
+    /** Looks up a literal path and returns its original exact-route function, or null. */
     public Function<HttpRequest, HttpResponse> getHandler(String method, String target) {
         Objects.requireNonNull(target, "target");
         HttpMethod parsedMethod;
@@ -48,11 +49,21 @@ public class Router {
         if (!match.matches() || !match.group(1).endsWith("/")) {
             throw new IllegalArgumentException("Expected a route ending in /{parameter}");
         }
+        String prefix = match.group(1);
+        requireRoutePath(prefix);
         var route = new ParameterizedRoute(match.group(2), asRouteHandler(handler));
-        parameterizedRoutes.put(new RouteKey(method, match.group(1)), route);
+        parameterizedRoutes.put(new RouteKey(method, prefix), route);
     }
 
-    /** Looks up a route by method and path, giving exact routes priority over templates. */
+    /** Requires a path that can occur in a request, with any query excluded. */
+    private static void requireRoutePath(String path) {
+        Objects.requireNonNull(path, "path");
+        if (!HttpRequest.isOriginTarget(path) || path.indexOf('?') >= 0) {
+            throw new IllegalArgumentException("Expected a valid HTTP path without a query");
+        }
+    }
+
+    /** Selects a route by method and path, ignoring the query and checking exact routes first. */
     public Optional<RouteMatch> match(HttpRequest request) {
         HttpMethod method = request.method();
         String target = request.target();
@@ -74,28 +85,34 @@ public class Router {
         return Optional.of(new RouteMatch(route.handler(), Map.of(route.name(), path.substring(separator + 1))));
     }
 
+    /** Holds the selected handler and the parameters captured for one request. */
     public record RouteMatch(RouteHandler handler, Map<String, String> pathParameters) {
+        /** Requires a handler and copies the captured parameters into an immutable map. */
         public RouteMatch {
             Objects.requireNonNull(handler, "handler");
             pathParameters = Map.copyOf(pathParameters);
         }
 
+        /** Accepts a generic two-argument function through the route-handler adapter. */
         public RouteMatch(BiFunction<HttpRequest, Map<String, String>, HttpResponse> handler,
                           Map<String, String> pathParameters) {
             this(asRouteHandler(handler), pathParameters);
         }
 
+        /** Runs the selected handler with the supplied request and the captured parameters. */
         public HttpResponse handle(HttpRequest request) {
             return handler.handle(request, pathParameters);
         }
     }
 
+    /** Reuses a route handler or adapts a generic two-argument function. */
     private static RouteHandler asRouteHandler(BiFunction<HttpRequest, Map<String, String>, HttpResponse> handler) {
         Objects.requireNonNull(handler, "handler");
         return handler instanceof RouteHandler routeHandler ? routeHandler : handler::apply;
     }
 
     private record ExactRouteAdapter(Function<HttpRequest, HttpResponse> delegate) implements RouteHandler {
+        /** Passes the request to the original exact-route function. */
         @Override
         public HttpResponse handle(HttpRequest request, Map<String, String> pathParameters) {
             return delegate.apply(request);
@@ -105,6 +122,7 @@ public class Router {
     private record ParameterizedRoute(String name, RouteHandler handler) {}
 
     private record RouteKey(HttpMethod method, String path) {
+        /** Requires both the method and the path used for lookup. */
         private RouteKey {
             Objects.requireNonNull(method, "method");
             Objects.requireNonNull(path, "path");

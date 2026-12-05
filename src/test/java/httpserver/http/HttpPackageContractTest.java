@@ -1,6 +1,8 @@
 package httpserver.http;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -96,6 +98,31 @@ class HttpPackageContractTest {
 
         assertEquals(HttpStatus.BAD_REQUEST, missingHost.status());
         assertEquals(HttpStatus.HTTP_VERSION_NOT_SUPPORTED, unsupportedVersion.status());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "Expect: 100-continue, EXPECTATION_FAILED",
+            "Transfer-Encoding: chunked, NOT_IMPLEMENTED"
+    })
+    void parserReportsUnsupportedRequestHeaders(String header, HttpStatus expectedStatus) {
+        var parser = new HttpRequestParser();
+        String request = "POST /file/demo.txt HTTP/1.1\r\nHost: localhost\r\n" + header + "\r\n\r\n";
+
+        var error = assertThrows(HttpParseException.class, () -> parser.parse(input(request)));
+
+        assertEquals(expectedStatus, error.status());
+    }
+
+    @Test
+    void parserReportsConflictingBodyFramingAsBadRequest() {
+        var parser = new HttpRequestParser();
+        String request = "POST /file/demo.txt HTTP/1.1\r\nHost: localhost\r\n"
+                + "Content-Length: 0\r\nTransfer-Encoding: chunked\r\n\r\n";
+
+        var error = assertThrows(HttpParseException.class, () -> parser.parse(input(request)));
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.status());
     }
 
     @Test

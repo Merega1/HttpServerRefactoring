@@ -1,19 +1,18 @@
 package httpserver;
 
-import java.text.SimpleDateFormat;
-import java.util.Date;
-import java.util.TimeZone;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 
 public class Utilities {
 
-    private static final SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS");
+    private static final DateTimeFormatter TIMESTAMP_FORMAT =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS", Locale.ROOT).withZone(ZoneOffset.UTC);
 
-    static {
-        dateFormat.setTimeZone(TimeZone.getTimeZone("UTC"));
-    }
-
+    /** Formats epoch milliseconds as a UTC log timestamp. */
     public static String formatTimestamp(long timestamp) {
-        return dateFormat.format(new Date(timestamp));
+        return TIMESTAMP_FORMAT.format(Instant.ofEpochMilli(timestamp));
     }
 
     public static String formatProcessingTime(long processingTimeMillis) {
