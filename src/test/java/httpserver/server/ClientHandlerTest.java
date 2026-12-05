@@ -43,8 +43,7 @@ class ClientHandlerTest {
                 + requestLine + "Connection: keep-alive, Close\r\n\r\n";
         var socket = new MemorySocket(requests);
         String clientIp = "127.0.0.1";
-        var handler = new RateLimitingHandler(new RoutingHandler(router), new RateLimiter(20, Duration.ofMinutes(1)));
-        new ClientHandler(socket, handler, clientIp).run();
+        new ClientHandler(socket, router, clientIp).run();
 
         byte[] wire = socket.output.toByteArray();
         String wireText = new String(wire, StandardCharsets.ISO_8859_1);
