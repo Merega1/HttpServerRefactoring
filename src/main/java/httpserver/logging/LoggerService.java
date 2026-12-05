@@ -104,6 +104,11 @@ public class LoggerService {
         return gson.toJson(dto);
     }
 
+    /** Initializes the logging provider before worker threads can be interrupted at shutdown. */
+    public static void initialize() {
+        DEFAULT_LOGGER.isInfoEnabled();
+    }
+
     /**
      * Backward-compatible static entry point retained for {@code ClientHandler};
      * delegates to {@link #DEFAULT}.

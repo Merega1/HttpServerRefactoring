@@ -76,6 +76,13 @@ public class Handlers {
                 new GzipCompressorAdapter());
     }
 
+    /** Serves files inside the chosen folder using the production collaborators. */
+    public Handlers(Path baseDirectory) {
+        this(Objects.requireNonNull(baseDirectory, "baseDirectory"), HeadersDetector.DEFAULT,
+                new RangeRequestHandler(), new ETagManagerAdapter(ETagManager.getInstance()),
+                new GzipCompressorAdapter());
+    }
+
     /**
      * Constructor Injection entry point for production sandboxing
      * ({@code baseDirectory}) and

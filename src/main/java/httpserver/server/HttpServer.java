@@ -1,5 +1,7 @@
 package httpserver.server;
 
+import httpserver.http.HttpResponse;
+import httpserver.logging.LoggerService;
 import httpserver.routing.Router;
 
 import java.io.Closeable;
@@ -7,6 +9,7 @@ import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -18,9 +21,11 @@ import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 
 public final class HttpServer {
@@ -40,6 +45,7 @@ public final class HttpServer {
     // Each listener stores the last transition recorded before it registered.
     private final Map<Consumer<State>, Long> listeners = new LinkedHashMap<>();
     private final Queue<Transition> pendingTransitions = new ArrayDeque<>();
+    private final List<Consumer<RequestEvent>> requestListeners = new CopyOnWriteArrayList<>();
 
     private volatile State state = State.STOPPED;
     private ServerRun currentRun;
@@ -69,6 +75,7 @@ public final class HttpServer {
 
     /** Binds the listening socket and starts accepting connections in the background. */
     public void start() throws IOException {
+        LoggerService.initialize();
         synchronized (lifecycle) {
             if (state == State.RUNNING) {
                 return;
@@ -130,6 +137,37 @@ public final class HttpServer {
         }
     }
 
+    /** Takes a snapshot of worker utilization and handled requests. */
+    public Metrics metrics() {
+        synchronized (lifecycle) {
+            ServerRun run = currentRun;
+            if (run == null) {
+                return new Metrics(state, port, 0, workerCount, 0, queueCapacity, 0, 0, 0);
+            }
+            return new Metrics(state, run.listener.getLocalPort(), run.workers.getActiveCount(),
+                    workerCount, run.workers.getQueue().size(), queueCapacity,
+                    run.requests.get(), run.rejected.get(),
+                    TimeUnit.NANOSECONDS.toMillis(Math.max(0, System.nanoTime() - run.startedAtNanos)));
+        }
+    }
+
+    /** Registers an observer of responses produced by this server. */
+    public void addRequestListener(Consumer<RequestEvent> listener) {
+        requestListeners.add(Objects.requireNonNull(listener));
+    }
+
+    /** Unregisters a response observer. */
+    public void removeRequestListener(Consumer<RequestEvent> listener) {
+        requestListeners.remove(listener);
+    }
+
+    public record Metrics(State state, int port, int busyWorkers, int maxWorkers,
+                          int queuedConnections, int queueCapacity, long requests,
+                          long rejectedConnections, long uptimeMillis) {}
+
+    public record RequestEvent(Instant time, String clientIp, String method, String target,
+                               int status, long durationMillis) {}
+
     /** Registers a callback for subsequent lifecycle transitions. */
     public void addLifecycleListener(Consumer<State> listener) {
         synchronized (lifecycle) {
@@ -179,6 +217,7 @@ public final class HttpServer {
             try {
                 run.workers.execute(() -> handleConnection(run, socket));
             } catch (RejectedExecutionException e) {
+                run.rejected.incrementAndGet();
                 run.connections.remove(socket);
                 closeQuietly(socket);
             }
@@ -188,7 +227,24 @@ public final class HttpServer {
     /** Runs the connection handler and removes the socket from the active run when it ends. */
     private void handleConnection(ServerRun run, Socket socket) {
         try {
-            new ClientHandler(socket, handler, socket.getInetAddress().getHostAddress()).run();
+            String clientIp = socket.getInetAddress().getHostAddress();
+            RequestHandler measured = (request, ip) -> {
+                long started = System.nanoTime();
+                HttpResponse response = handler.handle(request, ip);
+                run.requests.incrementAndGet();
+                var event = new RequestEvent(Instant.now(), clientIp, request.method().name(),
+                        request.target(), response.status().code(),
+                        TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
+                for (Consumer<RequestEvent> listener : requestListeners) {
+                    try {
+                        listener.accept(event);
+                    } catch (RuntimeException e) {
+                        LOGGER.log(System.Logger.Level.WARNING, "Request listener failed", e);
+                    }
+                }
+                return response;
+            };
+            new ClientHandler(socket, measured, clientIp).run();
         } finally {
             synchronized (lifecycle) {
                 run.connections.remove(socket);
@@ -277,6 +333,9 @@ public final class HttpServer {
         private final ThreadPoolExecutor workers;
         private final Set<Socket> connections = new HashSet<>();
         private final CompletableFuture<Void> stopped = new CompletableFuture<>();
+        private final AtomicLong requests = new AtomicLong();
+        private final AtomicLong rejected = new AtomicLong();
+        private final long startedAtNanos = System.nanoTime();
 
         /** Groups the listening socket and worker pool for one server run. */
         private ServerRun(ServerSocket listener, ThreadPoolExecutor workers) {
