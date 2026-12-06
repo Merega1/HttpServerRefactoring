@@ -1,271 +1,185 @@
-﻿# Http_Server_From_Scratch
-## Table of Contents
+# HTTP Server and JavaFX Workbench
 
-- [Overview](#overview)
-- [Features](#features)
-- [Future Features and Improvements](#future-features-and-improvements)
-- [Endpoints Documentation](#endpoints-documentation)
-- [Technical Details](#technical-details)
-- [Installation](#installation)
-- [Demo](#demo)
-- [Contributing](#contributing)
-- [License](#license)
+A Java 17 HTTP server with a Windows 11 JavaFX desktop interface. The workbench controls the server, displays live metrics and event logs, browses the serving folder, and sends HTTP requests from an integrated client.
 
+The project includes immutable HTTP messages, explicit routing, per-IP rate limiting, file operations, gzip compression, byte-range responses, ETags, automated tests, and a GitHub Actions build and release workflow.
 
-## Overview
+## Requirements
 
-A multi-threaded HTTP server, built from scratch in Java, efficiently handles **concurrent client** requests while supporting modern web optimizations. It features **GZip compression** for reduced response sizes, **range requests** for partial content retrieval, and **ETag caching** to minimize redundant transfers. **Rate limit** prevents abuse, **keep-alive connections** enhance efficiency, and **logging** provides detailed request tracking. Designed for performance and scalability, this lightweight server is ideal for learning and testing HTTP internals. 
+- Windows 11 x64 for the desktop application.
+- Internet access on the first launch to download tools and Maven dependencies.
+- For manual Maven commands: JDK 17 and Maven 3.9.x, with JAVA_HOME pointing to the JDK directory.
 
-## Features
+OpenJFX 21 and the other Java dependencies are declared in [pom.xml](pom.xml). A separate JavaFX SDK installation is not required.
 
-### 🔗 HTTP Endpoints & Routing  
-- **File Handling**: Supports **creating**, **retrieving**, and **updating** files via HTTP requests.  
-- **Ping Endpoint**: `/ping` endpoint responds with "pong" for testing purposes.  
-- **Router**: Efficiently routes requests to the correct handlers for structured request processing.  
+## Run the application
 
-### ⚡ Performance Optimizations  
-- **GZip Compression**: Reduces **Requested resource size** using (`Accept-Encoding`) header, lowering **bandwidth usage** and improving **transfer time**, especially for large text-based content.  
-- **Range Requests**: Enables partial content retrieval using (`Range`) header, reducing **transfer time** and **bandwidth consumption** by allowing clients to request only specific portions of a file instead of the entire content. Useful for streaming and resuming downloads.  
-- **ETag Caching**: Implement entity tags (`ETag`) with `If-None-Match` headers to avoid redundant data transfers. This optimizes **bandwidth usage**, decreases **latency**, and improves **transfer speed** by ensuring unchanged files are not re-sent.  
-- **Connection Keep-Alive**: Allows clients to reuse the same TCP connection for multiple requests and responses instead of opening a new connection for each one. This reduces connection overhead, improves latency, increases throughput, and results in better resource utilization on both client and server sides.
+### Windows launcher
 
+Open PowerShell in the repository root and run:
 
+~~~powershell
+.\run-windows.cmd
+~~~
 
-### 🔒 Security & Traffic Control  
-- **Rate Limiting**: Restricts the number of requests per client within a specified time frame, preventing abuse and ensuring fair resource distribution. This helps maintain **low latency** by avoiding server overload.  
+The launcher finds an installed Windows JDK 17 or downloads one, prepares Maven 3.9.11 under the ignored `.tools/windows/` directory, and starts the desktop application. Downloaded tools and its Maven dependency cache stay in that directory. Its environment changes apply only to that launch.
 
-### 📜Logging & Monitoring  
-- **Log4j2 Integration**: Provides detailed logging of requests and responses, helping in debugging, monitoring, and analytics.
----
+Optional commands:
 
-## Future Features and Improvements
-- **Authentication:** Implement authentication mechanisms for secure access.
-- **CORS Support:** Enable Cross-Origin Resource Sharing (CORS) for client-side integrations.
-- **Multiplexing:** Improve request handling efficiency by implementing HTTP multiplexing.
-- **Unit and Integration Tests:** Write comprehensive test cases to ensure application reliability.
-- **Exception Logging:** Implement better error handling and structured logging for debugging.
+~~~powershell
+# Select a theme.
+.\run-windows.cmd -Theme light
+.\run-windows.cmd -Theme dark
 
----
-## Endpoints Documentation 
+# Print JavaFX rendering diagnostics.
+.\run-windows.cmd -Diagnostics
 
-   ### **1. Create a File**  
- ```http
- POST /create/{fileName}
-```
-### **2. Get a File**  
-```http
-GET /file/{fileName}
-```
-### **3. Update a File**  
-```http
-UPDATE /update/{fileName}
-body: contnet to append
-```
-### **4. Ping**   
-```http
-GET /ping
-body: contnet to append
-```
----
+# Prepare tools without opening the application.
+.\run-windows.cmd -PrepareOnly
+~~~
 
-## Technical Details:
+Launch from Windows PowerShell or Command Prompt for the native Windows window. Running Linux Java from WSL uses a Linux/WSLg window and does not apply the Windows title-bar styling.
 
-### **UML Class Diagram:** [HTTP_SERVER.drawio (2).pdf](https://github.com/user-attachments/files/19511259/HTTP_SERVER.drawio.2.pdf)
-![HTTP_SERVER drawio](https://github.com/user-attachments/assets/09e1405d-27b4-4db6-858d-2ab10e17fec6)
+### With an existing JDK and Maven
 
+Confirm Maven uses Java 17, then launch:
 
+~~~powershell
+java -version
+mvn -version
+mvn javafx:run
+~~~
 
-### **Project Structure:** 
+The older `mvn -Pjavafx-preview javafx:run` command launches the same application; the profile is retained for compatibility.
 
-##### `src/main/java`
-- **`Main.java`** - Entry point of the application, initializes the HTTP server.
-- **`HttpServer.java`** - Manages server startup, executes client requests using `ExecutorService`.
-- **`ClientHandler.java`** - Handles client requests, parses HTTP requests, applies rate limit, and logs requests/responses.
-- **`Handler.java`** - Defines request handlers for `GET`, `POST` (create), `UPDATE`, and `ping`.
-- **`Router.java`** - Routes incoming requests to the appropriate handlers.
-- **`HeadersDetector.java`** - Detects and processes headers like `Persistent-Connection`, `Range`, `Accept-Encoding`, and `If-None-Match`.
-- **`HttpRequest.java`** - Represents an HTTP request.
-- **`HttpResponse.java`** - Represents an HTTP response.
-- **`HttpRequestLog.java`** - Stores structured request log data.
-- **`HttpResponseLog.java`** - Stores structured response log data.
-- **`LoggingService.java`** - Handles request and response logging using Log4j2 and Gson.
-- **`RateLimiter.java`** - Implementes rate limiting to control excessive requests from clients.
-- **`ETagManager.java`** - Manages file ETags for caching and validation.
-- **`GZipCompressor.java`** - Compresses responses using GZip to optimize bandwidth usage.
-- **`RangeRequestsHandler.java`** - Handles `Range` requests for efficient partial content delivery.
-- **`Utilities.java`** - Provides utility functions like timestamp formatting, processing time calculation, and response sending.
- 
----
+If Maven reports an invalid JAVA_HOME, set it to the JDK installation directory, without the trailing bin:
 
+~~~powershell
+$env:JAVA_HOME = "C:\path\to\jdk-17"
+$env:Path = "$env:JAVA_HOME\bin;$env:Path"
+mvn -version
+~~~
 
-## Installation
+For graphics diagnostics with an existing Maven installation:
 
-### Prerequisites  
-Before running the HTTP server, ensure you have the following installed:  
+~~~powershell
+mvn "-Dprism.verbose=true" javafx:run
+~~~
 
-##### 1. Install Java (JDK 17 or later)  
+On Windows, the diagnostic output can identify the D3D renderer as `com.sun.prism.d3d.D3DPipeline`. Actual pipeline selection depends on the system.
 
-###### Windows  
-- Download the JDK from [Oracle JDK](https://www.oracle.com/java/technologies/javase-downloads.html) or [Adoptium](https://adoptium.net/).  
-- Run the installer and follow the setup instructions.  
-- Verify installation:  
-  ```sh
-  java -version
-  ```  
+## Use the workbench
 
-###### Linux (Ubuntu/Debian)  
-```sh
-sudo apt update  
-sudo apt install openjdk-17-jdk -y  
-java -version  
-```  
+1. Open **Server**, choose a serving folder, and review the port, worker count, queue capacity, and per-IP request limit.
+2. Select **Save for next start**, then **Start**. Configuration changes apply to the next server run.
+3. Use **Requests** to choose a method, path, headers, and body, then inspect the response.
+4. Use **Logs** for event history and **Files** to browse the selected serving folder.
+5. Select **Stop** before closing the server or starting another instance on the same port.
 
-###### macOS  
-```sh
-brew install openjdk@17  
-java -version  
-```  
+The dashboard reports busy workers, queue usage, request rate, total requests, rejected connections, and uptime.
 
-##### 2. Install Apache Maven  
+### Default configuration
 
-###### Windows  
-- Download the latest Maven from the [official website](https://maven.apache.org/download.cgi).  
-- Extract the downloaded ZIP file to a directory (e.g., `C:\Program Files\Apache\Maven`).  
-- Add the `bin` directory to your system `PATH`:  
-  - Open **System Properties** → **Advanced** → **Environment Variables**.  
-  - Edit the `Path` variable and add:  
-    ```sh
-    C:\Program Files\Apache\Maven\bin
-    ```
-- Verify installation:  
-  ```sh
-  mvn -version
-  ```  
+| Setting | Default |
+| --- | --- |
+| Port | 45321 |
+| Maximum workers | 8 |
+| Queue capacity | 32 |
+| Requests per minute per IP | 20 |
+| Serving folder | Application working directory |
 
-###### Linux (Ubuntu/Debian)  
-```sh
-sudo apt update  
-sudo apt install maven -y  
-mvn -version  
-```  
+Desktop settings and recent server events are stored under `%USERPROFILE%\.http-workbench\`, in `settings.properties` and `events.log`. The settings store can also use the Java system property `httpserver.workbench.home`.
 
-###### macOS (Using Homebrew)  
-```sh
-brew install maven  
-mvn -version  
-```  
+The command-line entry point is `httpserver.Main`. It can be run from an IDE with the Maven runtime classpath and starts the server on port 45321 without the desktop interface.
 
-##### 3. Install Git  
+## HTTP endpoints
 
-###### Windows  
-- Download and install Git from [Git for Windows](https://git-scm.com/downloads).  
-- Verify installation:  
-  ```sh
-  git --version
-  ```  
+These are the routes registered by `Main.createRouter`:
 
-###### Linux (Ubuntu/Debian)  
-```sh
-sudo apt update  
-sudo apt install git -y  
-git --version  
-```  
+| Method | Path | Operation |
+| --- | --- | --- |
+| POST | /create/{filename} | Create an empty file |
+| GET | /file/{filename} | Read a file |
+| UPDATE | /update/{filename} | Append the request body to a file |
 
-###### macOS  
-```sh
-brew install git  
-git --version  
-```  
+UPDATE is a custom method retained by this project. PUT, DELETE, and /ping are not registered routes. Route parameters capture a final path segment.
 
-##### 4. Install curl  
+With the server running on its default port, these commands create, update, and retrieve a file:
 
-###### Windows  
-- `curl` is pre-installed on Windows 10 and later.  
-- To verify installation:  
-  ```sh
-  curl --version
-  ```  
-- If not installed, download it from the [curl official website](https://curl.se/download.html) and add it to the `PATH`.  
+~~~powershell
+curl.exe -i -X POST http://127.0.0.1:45321/create/example.txt
+curl.exe -i -X UPDATE --data "Hello from the HTTP client" http://127.0.0.1:45321/update/example.txt
+curl.exe -i http://127.0.0.1:45321/file/example.txt
+~~~
 
-###### Linux (Ubuntu/Debian)  
-```sh
-sudo apt update  
-sudo apt install curl -y  
-curl --version  
-```  
+A GET can also request a byte range or negotiate gzip compression:
 
-###### macOS  
-```sh
-brew install curl  
-curl --version  
-```  
+~~~powershell
+curl.exe -i -H "Range: bytes=0-4" http://127.0.0.1:45321/file/example.txt
+curl.exe -i --compressed http://127.0.0.1:45321/file/example.txt
+~~~
 
-##### 5. Install ncat (Netcat)  
+ETags returned by the server can be sent in an If-None-Match header for conditional retrieval. Exceeding the per-IP request limit returns 429; a missing file or unmatched route returns 404.
 
-###### Windows  
-- Download [Nmap](https://nmap.org/download.html).  
-- Install it and add the installation path (e.g., `C:\Program Files (x86)\Nmap`) to the system `PATH`.  
-- Verify installation:  
-  ```sh
-  ncat --version
-  ```  
+## Build and test
 
-###### Linux (Ubuntu/Debian)  
-```sh
-sudo apt update  
-sudo apt install netcat -y  
-ncat --version  
-```  
+Run the verification suite using the same Windows tools as the launcher:
 
-###### macOS  
-```sh
-brew install nmap  
-ncat --version  
-```  
+~~~powershell
+.\run-windows.cmd -Verify
+~~~
 
+With JDK 17 and Maven already configured:
 
+~~~powershell
+mvn clean verify
+~~~
 
-### Installation Steps  
+Tests are in `src/test/java`. Maven writes test reports under `target/surefire-reports/` and the packaged JAR under `target/`. The JAR is a build artifact, not a standalone Windows installer; use the launcher or Maven command above to start the desktop app.
 
-Once the prerequisites are installed, follow these steps to set up and run the server:  
+## Project structure
 
-###### 1. Clone the repository  
-```sh
-git clone https://github.com/your-username/your-repo.git  
-cd your-repo  
-```  
+~~~text
+.github/workflows/
+    ci-cd.yml                    Build, test, package, and publish releases
+docs/
+    report.pdf                   Main refactoring report, including CI/CD
+    package-sequences.pdf        Detailed package sequence diagrams
+src/main/java/httpserver/
+    Main.java                    Command-line entry point and shared routes
+    Utilities.java               Retained utility methods
+    http/                        Immutable messages, headers, parsing, writing
+    routing/                     Route registration, matching, handler contracts
+    server/                      Connections, workers, lifecycle, rate limiting
+    files/                       File handlers, ETags, and range reads
+    compression/                 Gzip compression services
+    logging/                     Exchange values, JSON formatting, log sinks
+    ui/                          JavaFX views, controller, settings, HTTP client
+src/main/resources/httpserver/ui/
+    workbench.css                Application styling
+    fonts/                       Bundled fonts and their licenses
+src/test/java/httpserver/        Protocol, routing, server, and service tests
+pom.xml                         Maven dependencies and build configuration
+run-windows.cmd                 Windows command-line launcher
+run-windows.ps1                 Tool preparation, launch, and verification
+~~~
 
-###### 2. Build the project  
-```sh
-mvn clean package  
-```  
+The server has no JavaFX dependency. Request parsing and response writing are separate from routing and admission policy. File handlers use injected range, ETag, and compression services; the desktop controller performs network work on background executors.
 
-###### 3. Run the server  
-```sh
-java -jar target/your-http-server.jar  
-```
---- 
-## Demo
-**Video:** https://drive.google.com/file/d/10c0aOXKO-SD_Jd6fACGc4i4VbxbC-J_G/view?usp=sharing
+## CI/CD
 
-**Requests File:* [view Requests](Requests)
+[The GitHub Actions workflow](.github/workflows/ci-cd.yml) runs for pushes and pull requests targeting main or master. It uses Ubuntu and Temurin JDK 17, executes `mvn -B verify`, verifies the packaged JAR, and uploads it as an artifact. On failure it attempts to upload test reports.
 
+After a successful branch push, a dependent job publishes a GitHub Release with the JAR attached. Pull requests do not publish releases. This distributes build artifacts; it does not deploy a running service or validate interactive Windows behavior.
 
----
-## Contributing
- You can contribute with: **Code Refactoring - Bug fixing - New Features(Future Features) - Code Documentation - Write Tests** 
-  
-**Steps:**
- 1. Fork the repository and clone it locally.  
- 2. Create a branch for your feature or bug fix.  
- 3. Ensure your code follows the project's style and is well-documented.  
- 4. Test your changes thoroughly.  
- 5. Submit a pull request with a detailed explanation of your work.  
+## Reports and diagrams
 
-For questions or discussions, feel free to open an issue.  
+- [Refactoring report](docs/report.pdf)
+- [Package sequence diagrams](docs/package-sequences.pdf)
 
----
+The report covers the original and refactored architecture, implemented design patterns, code smells, testing, and CI/CD. The second PDF contains detailed package sequence diagrams.
+
 ## License
-This project is licensed under the MIT License. You are free to use, modify, and distribute this software as long as the original license is included. See the [LICENSE](./LICENSE) file for more details.
 
+See [LICENSE](LICENSE). Bundled font licenses are kept alongside the font files.
 
